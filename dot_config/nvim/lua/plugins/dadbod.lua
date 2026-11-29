@@ -9,7 +9,4 @@ vim.g.db_ui_save_location = vim.fn.stdpath 'data' .. '/dadbod_ui'
 
 vim.keymap.set('n', '<leader>D', '<cmd>DBUI<cr>', { desc = 'Dadbod UI' })
 
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = { 'sql', 'mysql', 'plsql' },
-  callback = function() vim.bo.omnifunc = 'vim_dadbod_completion#omni' end,
-})
+-- Completion is wired into blink.cmp via the 'dadbod' source in init.lua.

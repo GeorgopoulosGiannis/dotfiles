@@ -716,6 +716,15 @@ do
 
     sources = {
       default = { 'lsp', 'path', 'snippets' },
+      -- SQL buffers: table/column completion from vim-dadbod-completion
+      per_filetype = {
+        sql = { 'snippets', 'dadbod', 'buffer' },
+        mysql = { 'snippets', 'dadbod', 'buffer' },
+        plsql = { 'snippets', 'dadbod', 'buffer' },
+      },
+      providers = {
+        dadbod = { name = 'Dadbod', module = 'vim_dadbod_completion.blink' },
+      },
     },
 
     snippets = { preset = 'luasnip' },
