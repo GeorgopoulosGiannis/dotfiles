@@ -200,7 +200,7 @@ local function gh(repo) return 'https://github.com/' .. repo end
 -- ============================================================
 do
   vim.pack.add { gh 'NMAC427/guess-indent.nvim' }
-  require('guess-indent').setup {}
+  require('guess-indent').setup { filetype_exclude = { 'netrw', 'tutor', 'fsharp' } }
 
   vim.pack.add { gh 'lewis6991/gitsigns.nvim' }
   local gitsigns = require 'gitsigns'
