@@ -5,7 +5,7 @@
   "description": "Shared editor and type-checking dependencies for local Pi extensions.",
   "scripts": {
     "typecheck": "tsc --noEmit && npm --prefix web-fetch run typecheck",
-    "test": "node --experimental-strip-types --test web-search/search.test.ts"
+    "test": "node --experimental-strip-types --test web-search/search.test.ts bash-guard/analyze.test.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2",

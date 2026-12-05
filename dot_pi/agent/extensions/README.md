@@ -10,7 +10,7 @@ editing). Each lives in its own folder. For type-checking and tests, see [DEVELO
 | Extension | Description |
 |---|---|
 | [`ask-user-question`](ask-user-question/index.ts) | `ask_user_question` tool: the agent asks you a single question (free text, single- or multi-select, with an "other" option). |
-| [`bash-guard`](bash-guard/README.md) | Prompts before destructive/questionable `bash` calls in the main session; hard-blocks catastrophic ones in subagents. `/bash-guard` toggles it. |
+| [`bash-guard`](bash-guard/README.md) | Sorts agent `bash` calls into run silently / confirm (Abort by default) / hard-block, based on what they do and where (inside the repo vs outside). Subagents use a fixed hard-block list. |
 | [`browser`](browser/README.md) | Playwright-driven headless Chromium tools (`browser_*`) for debugging live web apps; off by default, enabled per session with `/browser on`. |
 | [`custom-header`](custom-header/index.ts) | Startup header with a "binary π" logo; `/builtin-header` restores the default. |
 | [`diagrams`](diagrams/README.md) | `diagram` tool: interactive Archify diagrams with an inline terminal preview and a live browser viewer; `/diagram auto\|always\|off`, `/diagrams`. |

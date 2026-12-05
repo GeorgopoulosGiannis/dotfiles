@@ -5,7 +5,7 @@ Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `mo
 | Extension | What it does |
 |-----------|--------------|
 | `ask-user-question` | Lets the agent ask you a question: free text, single or multi-select, with an "other" option |
-| `bash-guard` | Prompts before destructive `bash` calls; hard-blocks catastrophic ones in subagents |
+| `bash-guard` | Runs routine `bash` calls silently, asks (Abort by default) for risky ones, hard-blocks catastrophic ones |
 | `browser` | Playwright Chromium tools for debugging live web apps (off by default, `/browser on`) |
 | `custom-header` | Startup header with a binary-π logo |
 | [`notify-done`](../dot_pi/agent/extensions/notify-done/README.md) | **Mine.** macOS notification + tmux bell when an agent finishes or needs input, with a queue that jumps you to the right tmux pane |

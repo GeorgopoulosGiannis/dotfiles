@@ -23,7 +23,7 @@ npm test
 
 On a fresh machine, also run npm ci in bash-guard, browser, and web-fetch to install their dependencies. Browser automation additionally needs a compatible installed browser.
 
-npm run typecheck checks all extensions, including web-fetch. npm test runs the web-search tests with mocked HTTP requests (no API key or paid requests).
+npm run typecheck checks all extensions, including web-fetch. npm test runs the web-search tests with mocked HTTP requests (no API key or paid requests) and the bash-guard command-classification tests.
 
 After editing extensions, use /reload in Pi. Restart Neovim if existing language-server sessions retain stale diagnostics.
 

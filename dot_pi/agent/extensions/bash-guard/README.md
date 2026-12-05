@@ -9,20 +9,32 @@ Behaviour is determined at registration time by the `PI_SUBAGENT_ID` / `PI_SUBAG
 environment variables, which pi-interactive-subagents sets in every spawned subagent process
 (and which are absent in the main session).
 
-### Main session (no `PI_SUBAGENT_*` variables) — interactive prompt
+### Main session — three tiers
 
-- Heuristically detects destructive/questionable commands via shell-aware parsing
-- Prompts for **any** `git ...` command (escalates severity for especially risky ones: `git rm`,
-  `git reset --hard`, `git clean -fdx`, `git push --force`, `git reflog expire`, `git gc --prune`)
-- Prompts for disk/volume tooling: `diskutil`, `hdiutil`, `mkfs*`, `newfs_*`, `wipefs`, `parted`,
-  `fdisk`, `gdisk/sgdisk`, `cryptsetup`, `pvcreate/vgcreate/lvcreate`, `zpool`, `lsblk`
-- Prompts for: `rm`/`rmdir`/`unlink`, `sudo`, `find -delete`, `dd`, `truncate`, `sed -i`,
-  `perl -pi`, `chmod/chown -R`, `mv/cp --force`, `kill`/`pkill`/`killall`, `shutdown`/`reboot`,
-  `systemctl stop/disable`, `curl|sh`/`wget|sh`, `kubectl delete`, `terraform destroy`,
-  `aws s3 rm --recursive`, `gcloud delete`, shell redirections (`>`, `>>`, `2>`), pipes
-- Shows a 2-option dialog: **Run** / **Abort**
-- If aborted, the tool call is blocked and the model receives a clear reason
-- Remembers recently aborted commands for 60 s to prevent retry loops
+Prompts only help when they are rare, so most commands run silently. Risk depends on
+*what* a command does and *where*: changes inside the current git repo are recoverable, and
+temp dirs (`/tmp`, `$TMPDIR`, `/var/folders`) are scratch space. Paths outside the project, `~`,
+`/`, the repo root itself and `.git` are not. The logic lives in [`analyze.ts`](analyze.ts) and is
+covered by [`analyze.test.ts`](analyze.test.ts).
+
+| Tier | Examples |
+|---|---|
+| **Run silently** | pipes, redirects into the repo or `/dev/null`, all read-only git, `git add/commit/pull/fetch`, plain `git push`, `rm file` inside the repo, anything in temp dirs, `sed -i`/`mv`/`cp` inside the repo, plain `kill` |
+| **Ask, with Abort as the default** | `git push --force`/`--delete`/`+ref`, `git reset --hard`, `git clean -f`, `git checkout -- …`, `git restore`, `git branch -D`, `git stash drop/clear`, `rm -r` inside the repo, `find -delete` inside the repo, any delete in a folder that is not a git repo, writes/moves/`sed -i` outside the project, `sudo`, `kill -9`, `xargs rm`, unresolvable `$VAR` delete targets, `cmd \| sh`, `chezmoi apply/update`, cloud `delete`, `systemctl/launchctl stop` |
+| **Hard-block (no override)** | `rm -r`/`find -delete` outside the project, deleting `~`, `/`, the repo root or `.git`, `curl\|sh`, `dd of=/dev/…`, `mkfs`/`newfs`, `diskutil erase…`, partition tools, `shutdown`/`reboot`, `terraform destroy`, `kubectl delete`, `aws s3 rm --recursive`, `git reflog expire`, `git gc --prune` |
+
+Details:
+
+- `bash -c '…'`, `sh -c`, `eval`, `sudo`, `env`, `xargs`, `nohup`, `timeout` are unwrapped and the
+  inner command is analyzed. `cd` within a command is tracked (a `cd` into another git repo makes
+  that repo the "project"; the session repo root stays protected).
+- Heredoc bodies are treated as data, not commands. Newlines separate commands.
+- In the dialog, **Abort is selected by default**: a reflexive Enter cancels; running requires ↓ then Enter.
+- If aborted, the model gets a clear reason, and the exact command is auto-blocked for 60 s to
+  prevent retry loops.
+- For hard-blocked commands, the agent is told to propose an alternative or ask you to run it with `!`.
+
+There is no on/off toggle anymore: the silent tier is meant to cover normal work.
 
 ### Subagent (`PI_SUBAGENT_ID` or `PI_SUBAGENT_NAME` set) — headless hard-block
 
@@ -59,8 +71,10 @@ All other commands (including routine git operations) pass through unaffected.
 
 Auto-discovered from `~/.pi/agent/extensions/bash-guard/`. Run `/reload` in pi.
 
-## Notes
+## Limits
 
 - Scope: `bash` tool calls only (`write`/`edit` and user `!` commands are not intercepted).
-- `--bash-guard-auto-allow`: main-session flag that allows flagged commands when there is no UI
-  (e.g. running pi non-interactively). Has no effect in subagent sessions.
+- It is a seatbelt, not a sandbox: code run by interpreters (`python -c`, `node -e`, scripts,
+  `make`) is not inspected, and `rm file` inside the repo deletes untracked files silently.
+- `--bash-guard-auto-allow`: main-session flag that runs prompt-tier commands when there is no UI
+  (e.g. running pi non-interactively). Hard blocks still apply. No effect in subagent sessions.
