@@ -45,7 +45,11 @@ async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict:
 				tui.requestRender();
 			},
 		};
-	}, { overlay: true });
+	}, {
+		overlay: true,
+		// Report pi as blocked (OSC 7501) so Herdr shows that this session needs the user.
+		blocked: { kind: "permission", message: "bash-guard: confirm risky command" },
+	});
 
 	return choice ?? "abort";
 }

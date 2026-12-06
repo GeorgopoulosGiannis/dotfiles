@@ -343,7 +343,12 @@ async function askSingleChoice(
 			},
 			handleInput,
 		};
-	});
+	}, { blocked: blockedStatus(question) });
+}
+
+// Report pi as blocked (OSC 7501) while the question waits, so Herdr shows that this session needs the user.
+function blockedStatus(question: string) {
+	return { kind: "question" as const, message: question.split(/\r?\n/, 1)[0] };
 }
 
 async function askMultiChoice(
@@ -548,7 +553,7 @@ async function askMultiChoice(
 			},
 			handleInput,
 		};
-	});
+	}, { blocked: blockedStatus(question) });
 }
 
 // Shared UI mutex. ctx.ui.custom()/editor can only handle one active call at
