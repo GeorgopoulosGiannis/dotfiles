@@ -95,8 +95,30 @@ const HEADLESS_BLOCKED: Array<{ pattern: RegExp; reason: string }> = [
 	{ pattern: /\bgit\s+gc\b[^#\n]*--prune\b/, reason: "prune unreachable objects (git gc --prune)" },
 ];
 
+// Which roles a subagent role may launch with the `subagent` tool (pi-herdr-agents only has an
+// all-or-nothing `spawning` switch). Roles not listed here keep the package's own rules.
+const ALLOWED_CHILD_AGENTS: Record<string, string[]> = {
+	worker: ["scout", "researcher"],
+};
+
 export default function (pi: ExtensionAPI) {
 	if (_isSubagent) {
+		const role = process.env.PI_SUBAGENT_AGENT ?? "";
+		const allowedChildren = ALLOWED_CHILD_AGENTS[role];
+		if (allowedChildren) {
+			pi.on("tool_call", async (event) => {
+				if (event.toolName !== "subagent") return;
+				const agent = typeof event.input.agent === "string" ? event.input.agent.trim() : "";
+				if (allowedChildren.includes(agent)) return;
+				return {
+					block: true,
+					reason:
+						`Blocked by bash-guard: the ${role} agent may only launch ${allowedChildren.join(" or ")} ` +
+						`(set the \`agent\` field), not ${agent ? `"${agent}"` : "an unnamed agent"}.`,
+				};
+			});
+		}
+
 		// Subagent mode: hard-block catastrophic operations, no prompting.
 		pi.on("tool_call", async (event) => {
 			if (!isToolCallEventType("bash", event)) return;
