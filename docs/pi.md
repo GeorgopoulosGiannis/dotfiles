@@ -1,6 +1,6 @@
 # Pi coding agent
 
-Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `modify_settings.json`), `keybindings.json`, local extensions, skills and subagent definitions. Credentials, sessions, caches, installed packages and browser profiles are excluded by `.chezmoiignore` and `.gitignore`.
+Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `modify_settings.json`), `keybindings.json`, global `AGENTS.md` instructions, local extensions, skills and subagent definitions. Credentials, sessions, caches, installed packages and browser profiles are excluded by `.chezmoiignore` and `.gitignore`.
 
 | Extension | What it does |
 |-----------|--------------|

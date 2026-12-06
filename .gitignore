@@ -11,6 +11,7 @@
 /dot_pi/agent/*
 !/dot_pi/agent/settings.json.tmpl
 !/dot_pi/agent/keybindings.json
+!/dot_pi/agent/AGENTS.md
 !/dot_pi/agent/extensions/
 !/dot_pi/agent/skills/
 !/dot_pi/agent/agents/
