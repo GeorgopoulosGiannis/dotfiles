@@ -50,7 +50,7 @@ Ideas and suggestions are welcome in [issues](../../issues).
 ## Credits
 
 - [kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim): the starting point of my Neovim config.
-- [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config): the starting point of my Pi config. `ask-user-question`, `bash-guard`, `browser`, `web-fetch` and all four skills come from it with small changes, and `custom-header` started from it (credited in each file). The `scout`, `researcher` and `worker` subagents are based on the agents bundled with his [pi-interactive-subagents](https://github.com/amosblomqvist/pi-interactive-subagents), a fork of [HazAT's](https://github.com/HazAT/pi-interactive-subagents); they now run on [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents).
+- [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config): the starting point of my Pi config. `ask-user-question`, `bash-guard`, `browser`, `web-fetch` and four of the skills come from it with small changes, and `custom-header` started from it (credited in each file). The `scout`, `researcher` and `worker` subagents are based on the agents bundled with his [pi-interactive-subagents](https://github.com/amosblomqvist/pi-interactive-subagents), a fork of [HazAT's](https://github.com/HazAT/pi-interactive-subagents); they now run on [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents).
 
 ## License
 

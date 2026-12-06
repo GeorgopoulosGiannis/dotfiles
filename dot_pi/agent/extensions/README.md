@@ -3,7 +3,7 @@
 Local extensions, auto-discovered from `~/.pi/agent/extensions/*/index.ts` (use `/reload` after
 editing). Each lives in its own folder. For type-checking and tests, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
-`ask-user-question`, `bash-guard`, `browser` and `web-fetch` (and all skills in `../skills/`) come from
+`ask-user-question`, `bash-guard`, `browser` and `web-fetch` (and the skills in `../skills/` except `brief`) come from
 [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config) with small changes, and
 `custom-header` started from it. `web-search` is my own.
 

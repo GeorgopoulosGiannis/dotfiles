@@ -1,0 +1,71 @@
+{{- $dir := ternary "Documents/research" "Library/Mobile Documents/iCloud~md~obsidian/Documents/Vault/inbox/research" (get . "work" | default false) | joinPath .chezmoi.homeDir -}}
+---
+name: brief
+description: Plan a long, unattended task (overnight deep research or a long coding task) by interviewing the user into a written brief with goal, scope, deliverable, done criteria and budget, then hand it off — research to the `deep` subagent, code to Claude Code on the web. Use when the user wants to delegate something big to run on its own, "overnight", "while I sleep", or asks to plan or brief such a task.
+---
+
+# Brief: plan an unattended task
+
+Unattended runs fail on vague briefs, because nobody is there to clarify. Your job is to turn the user's idea into a brief that an agent can execute alone, then launch it.
+
+Briefs and reports live in `{{ $dir }}/<YYYY-MM-DD>-<slug>/` (`brief.md`, plus `report.md` written by the agent). The slug is 2–4 lowercase words joined by hyphens.
+
+## 1. Interview
+
+Ask with `ask_user_question`, one question per call, and offer concrete options with a recommended default where you can. Skip anything the user already answered. Keep it to the questions that change the outcome — usually 4–7:
+
+1. **Type**: research/analysis (a report) or code (a branch/PR). If unclear from the request, ask.
+2. **Goal**: what decision or next step will the result feed? This sets what "good" means.
+3. **Scope**: the questions to answer or the change to make, and what is explicitly out of scope.
+4. **Context**: what the user already knows or has tried, relevant links, repos, files. For code: the GitHub repo and base branch.
+5. **Deliverable**: research — depth and length, any comparison table or recommendation wanted. Code — PR scope, branch name, tests to add.
+6. **Done when**: 2–4 checkable criteria. For code, include the exact test/build command that must pass.
+7. **Limits**: time or budget (defaults: 10 subagents, ~40 web searches), sources to prefer or avoid, anything the agent must not do.
+
+If the request is broad, propose a sharper version and ask whether it fits. If the task looks small enough to do now in under ~20 minutes, say so and offer to just do it instead.
+
+## 2. Write the brief
+
+Write `brief.md`:
+
+```markdown
+---
+tags: [brief]
+date: YYYY-MM-DD
+type: brief
+kind: research | code
+---
+# <Title>
+
+## Goal
+What the result is for and the decision it feeds.
+
+## Context
+What is known, links, repos/files, prior attempts.
+
+## Scope
+- Questions to answer / changes to make
+### Out of scope
+
+## Deliverable
+Format, length, structure; for research, the report path (default `report.md` next to this brief).
+
+## Done when
+- Checkable criteria
+
+## Limits
+Budget, time, sources to prefer/avoid, forbidden actions.
+
+## Autonomy
+Do not stop to ask. Record assumptions in the result and continue.
+```
+
+Show the brief to the user (a short summary plus the path) and ask whether to launch or adjust it.
+
+## 3. Launch
+
+**Research**: launch the `deep` role with `subagent`, setting `agent: "deep"`, `name: "<slug>-research"`, and omitting `model` and `thinking`. Task: `Execute the brief at <absolute path to brief.md>. Write the report to <absolute path to report.md>.` Then remind the user:
+- The Mac must stay awake: start `caffeinate -i -t 43200` in a spare terminal (lid open, on power), or tell you to run it detached.
+- Leave this Pi session open; the result arrives here, and the report is in the folder regardless.
+
+**Code**: unattended local coding is not set up (subagents cannot commit, and Herdr Core has no worktrees), so hand off to Claude Code on the web. Copy the brief to the clipboard with `pbcopy < <brief path>`, then tell the user to open claude.ai/code, choose the repo and base branch, paste the brief, and ask for a PR. The repo must be on GitHub with the Claude GitHub app installed.

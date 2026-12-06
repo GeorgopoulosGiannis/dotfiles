@@ -14,11 +14,12 @@ Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `mo
 | Skill | What it does |
 |-------|--------------|
 | `analyze-sessions` | Cost, prompt-pattern and transcript search over past Pi sessions |
+| `brief` | **Mine.** Interviews you into a brief for a long unattended task, then hands research to the `deep` subagent and code to Claude Code on the web |
 | `pdf-reader` | Text extraction, search and page rendering for PDFs (PyMuPDF) |
 | `web-debug` | Playbook for verifying frontend behaviour by driving the live page |
 | `youtube-transcript` | Video title and captions as JSON (yt-dlp) |
 
-Packages: [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents) (async subagents in Herdr panes or Herdr Core terminals) with `scout`, `researcher` and `worker` definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
+Packages: [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents) (async subagents in Herdr panes or Herdr Core terminals) with `scout`, `researcher`, `worker` and `deep` (long unattended research, reports to Obsidian) definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
 
 Pi itself is installed separately. After the first apply on a new machine, install the extensions' dependencies (review the manifests first):
 

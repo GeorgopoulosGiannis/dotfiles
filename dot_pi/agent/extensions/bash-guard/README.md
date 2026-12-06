@@ -68,7 +68,7 @@ a focused set of catastrophic/unrecoverable operations is hard-blocked with no u
 All other commands (including routine git operations) pass through unaffected.
 
 bash-guard also limits which roles a subagent may launch, keyed on `PI_SUBAGENT_AGENT`
-(`ALLOWED_CHILD_AGENTS` in [`index.ts`](index.ts)): a `worker` may only launch `scout` or
+(`ALLOWED_CHILD_AGENTS` in [`index.ts`](index.ts)): `worker` and `deep` may only launch `scout` or
 `researcher`, and must name the role in the `agent` field. pi-herdr-agents only offers an
 all-or-nothing `spawning` switch per role.
 

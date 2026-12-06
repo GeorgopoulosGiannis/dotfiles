@@ -99,6 +99,7 @@ const HEADLESS_BLOCKED: Array<{ pattern: RegExp; reason: string }> = [
 // all-or-nothing `spawning` switch). Roles not listed here keep the package's own rules.
 const ALLOWED_CHILD_AGENTS: Record<string, string[]> = {
 	worker: ["scout", "researcher"],
+	deep: ["scout", "researcher"],
 };
 
 export default function (pi: ExtensionAPI) {
