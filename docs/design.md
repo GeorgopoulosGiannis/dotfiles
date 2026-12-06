@@ -10,7 +10,7 @@
 - **Neovim's built-in `vim.pack`, starting from kickstart.nvim.** No plugin-manager dependency and a committed lockfile; kickstart is a readable single-file base to grow from.
 - **Ghostty**: fast, native on macOS, good defaults (two lines of config), and it supports the modern keyboard protocols tmux and Neovim use.
 - **OmniWM with dwindle tiling.** Every window on a workspace stays visible, with no hand-arranging. I started with niri-style scrolling columns, but windows kept ending up off-screen. With apps pinned to workspaces and terminal splits left to tmux, a workspace holds only a few windows, and a simple split layout handles that best. Caps Lock is Hyper, so window keys never take <kbd>Option</kbd> from Neovim or typing. More in [Window manager](omniwm.md).
-- **tmux**: sessions survive closed windows, SSH drops and, with resurrect, restarts; it works the same locally and on servers, and Pi's subagents run in tmux panes.
+- **tmux**: sessions survive closed windows, SSH drops and, with resurrect, restarts; it works the same locally and on servers.
 - **Colima**: the Docker engine without Docker Desktop; free, open source and CLI-only.
 - **Handy for dictation**: offline, so audio never leaves the Mac, and free and open source, unlike cloud dictation apps; it works in any app, including the terminal.
 - **passage and sops, both on age.** Personal secrets live in a git repo encrypted with age and unlock with Touch ID (Secure Enclave). sops uses an age key to encrypt secrets inside infra repos.

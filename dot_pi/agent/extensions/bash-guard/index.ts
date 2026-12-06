@@ -50,7 +50,7 @@ async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict:
 	return choice ?? "abort";
 }
 
-// pi-interactive-subagents sets PI_SUBAGENT_ID and PI_SUBAGENT_NAME in every spawned subagent
+// pi-herdr-agents sets PI_SUBAGENT_ID and PI_SUBAGENT_NAME in every spawned subagent
 // process; neither is set in the main session. Behaviour branches on this: interactive prompting
 // in the main session, headless hard-block for catastrophic operations in subagents (where there
 // is no user to answer a prompt).

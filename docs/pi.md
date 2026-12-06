@@ -19,7 +19,7 @@ Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `mo
 | `web-debug` | Playbook for verifying frontend behaviour by driving the live page |
 | `youtube-transcript` | Video title and captions as JSON (yt-dlp) |
 
-Packages: [pi-interactive-subagents](https://github.com/amosblomqvist/pi-interactive-subagents) (async subagents in tmux panes) with `scout`, `researcher` and `worker` definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
+Packages: [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents) (async subagents in Herdr panes or Herdr Core terminals) with `scout`, `researcher` and `worker` definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
 
 Pi itself is installed separately. After the first apply on a new machine, install the extensions' dependencies (review the manifests first):
 

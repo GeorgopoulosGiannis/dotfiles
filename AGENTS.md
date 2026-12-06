@@ -38,7 +38,7 @@ When changing my Pi, Neovim, or other managed configuration:
 - These defaults live in `dot_pi/agent/modify_settings.json`, a chezmoi modify-template that
   sets only the managed keys and keeps keys Pi writes itself. Edit it for Pi settings
   changes; never `chezmoi add` the live settings.json.
-- Subagent models (pi-interactive-subagents) live in `dot_pi/agent/agents/*.md.tmpl`
+- Subagent models (pi-herdr-agents) live in `dot_pi/agent/agents/*.md.tmpl`
   and use the same `work` switch (`provider/model` form is fine there):
   scout/researcher `github-copilot/gpt-6-luna` vs `anthropic/claude-haiku-5-5`;
   worker `github-copilot/gpt-6.1-sol` vs `anthropic/claude-sonnet-5-5`.

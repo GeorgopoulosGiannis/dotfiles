@@ -6,7 +6,7 @@ the session is interactive (main session) or non-interactive (spawned subagent).
 ## Modes
 
 Behaviour is determined at registration time by the `PI_SUBAGENT_ID` / `PI_SUBAGENT_NAME`
-environment variables, which pi-interactive-subagents sets in every spawned subagent process
+environment variables, which pi-herdr-agents sets in every spawned subagent process
 (and which are absent in the main session).
 
 ### Main session — three tiers
