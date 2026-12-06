@@ -5,7 +5,7 @@ editing). Each lives in its own folder. For type-checking and tests, see [DEVELO
 
 `ask-user-question`, `bash-guard`, `browser` and `web-fetch` (and all skills in `../skills/`) come from
 [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config) with small changes, and
-`custom-header` started from it. `notify-done` and `web-search` are my own.
+`custom-header` started from it. `web-search` is my own.
 
 | Extension | Description |
 |---|---|
@@ -14,7 +14,6 @@ editing). Each lives in its own folder. For type-checking and tests, see [DEVELO
 | [`browser`](browser/README.md) | Playwright-driven headless Chromium tools (`browser_*`) for debugging live web apps; off by default, enabled per session with `/browser on`. |
 | [`custom-header`](custom-header/index.ts) | Startup header with a "binary π" logo; `/builtin-header` restores the default. |
 | [`diagrams`](diagrams/README.md) | `diagram` tool: interactive Archify diagrams with an inline terminal preview and a live browser viewer; `/diagram auto\|always\|off`, `/diagrams`. |
-| [`notify-done`](notify-done/README.md) | macOS notification + tmux bell when an agent finishes or needs you, plus a jumpable attention queue (`/queue`, tmux `prefix N`/`Q`). |
 | [`web-fetch`](web-fetch/README.md) | `web_fetch` tool: URL → readable markdown (HTML, PDF, text), with a guarded Jina Reader fallback. |
 | [`web-search`](web-search/README.md) | `web_search` tool backed by Tavily basic search (needs `TAVILY_API_KEY`). |
 

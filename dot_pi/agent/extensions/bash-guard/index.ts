@@ -156,12 +156,6 @@ export default function (pi: ExtensionAPI) {
 
 		if (!ctx.hasUI && pi.getFlag("--bash-guard-auto-allow")) return;
 
-		// Let notify-done (if loaded) ping the user when they're not looking at this pane.
-		if (ctx.hasUI) pi.events.emit("notify:waiting", {
-			title: "bash-guard: confirm risky command",
-			message: command,
-		});
-
 		const choice = await promptRunOrAbort(ctx, command, verdict);
 		if (choice === "run") return;
 

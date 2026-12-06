@@ -6,7 +6,6 @@ My macOS and Debian setup, managed with [chezmoi](https://www.chezmoi.io). Built
 
 ## Highlights
 
-- Get a notification when an agent finishes or needs you, and jump to its tmux pane ([notify-done](dot_pi/agent/extensions/notify-done/README.md))
 - Confirm before an agent runs a destructive shell command (bash-guard)
 - An [AGENTS.md](AGENTS.md) so coding agents can maintain the repo themselves
 - Secret scanning on every commit and in CI

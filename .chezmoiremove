@@ -15,4 +15,4 @@
 .pi/agent/extensions/prompt-snippets
 .pi/agent/extensions/observational-memory
 .pi/agent/extensions/interactive-subagents
-.pi/agent/extensions/notify-done/jump.sh
+.pi/agent/extensions/notify-done

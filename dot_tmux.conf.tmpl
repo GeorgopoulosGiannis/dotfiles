@@ -40,13 +40,6 @@ bind -r L resize-pane -R 5
 bind w choose-tree -wZ -O name
 bind s choose-tree -sZ -O name
 
-{{- if ne (get . "profile" | default "dev") "server" }}
-# pi: jump to next pane that needs you (bash-guard waiting first, then finished agents)
-bind N run-shell -b "~/.pi/agent/extensions/notify-done/queue.sh jump '' '#{client_name}'"
-# pi: show the pending queue in order (pick one to jump)
-bind Q run-shell -b "~/.pi/agent/extensions/notify-done/queue.sh menu '#{client_name}'"
-{{- end }}
-
 # Reboot recovery: restore the workspace, never rerun commands or capture pane text.
 # Snapshots stay local (not in chezmoi/Git). Prefix + Ctrl-s saves; Ctrl-r restores.
 set -g @resurrect-dir '~/.local/share/tmux/resurrect'

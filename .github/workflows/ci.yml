@@ -81,7 +81,6 @@ jobs:
             render "$f" > "$out/$name"
             if grep -q '[^[:space:]]' "$out/$name"; then shellcheck "$out/$name"; fi
           done
-          shellcheck dot_local/private_bin/executable_upall .githooks/pre-commit \
-            dot_pi/agent/extensions/notify-done/executable_queue.sh
+          shellcheck dot_local/private_bin/executable_upall .githooks/pre-commit
           render dot_zshrc.tmpl > "$out/zshrc"
           zsh -n "$out/zshrc" dot_zprofile dot_zshenv
