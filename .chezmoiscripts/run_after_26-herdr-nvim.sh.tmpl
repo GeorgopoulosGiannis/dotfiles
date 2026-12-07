@@ -1,0 +1,25 @@
+{{- if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+#!/usr/bin/env bash
+# herdr-nvim mod for the Herdr app (nvim sidebar, agent file picker, comments).
+# Its config is dot_config/herdr-nvim/config.toml. The installer edits the live
+# Herdr layout, so it needs the app running: this runs on every apply and
+# installs or upgrades only when the pinned version is not installed yet and
+# Herdr is open. Bump HERDR_NVIM_VERSION to upgrade.
+set -euo pipefail
+
+HERDR_NVIM_VERSION="v1.3.1"
+stamp="$HOME/.local/state/herdr-nvim/dotfiles-installed-version"
+
+[ -d /Applications/Herdr.app ] || exit 0
+[ "$(cat "$stamp" 2>/dev/null || true)" = "$HERDR_NVIM_VERSION" ] && exit 0
+
+if ! pgrep -xq Herdr; then
+  echo "note: herdr-nvim $HERDR_NVIM_VERSION not installed; open Herdr and run chezmoi apply again." >&2
+  exit 0
+fi
+
+curl -fsSL "https://raw.githubusercontent.com/ChmaraX/herdr-nvim/$HERDR_NVIM_VERSION/install.sh" |
+  sh -s -- --app --version "$HERDR_NVIM_VERSION"
+mkdir -p "$(dirname "$stamp")"
+echo "$HERDR_NVIM_VERSION" >"$stamp"
+{{ end -}}
