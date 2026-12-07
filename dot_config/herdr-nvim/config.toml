@@ -1,0 +1,3 @@
+[app]
+tree = "nvim"   # use nvim's own explorer (neo-tree); no herdr-nvim file tree
+tree_key = ""   # don't touch <leader>e, leave it to neo-tree

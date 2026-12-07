@@ -19,7 +19,7 @@ Managed on `dev` machines: `~/.pi/agent/settings.json` (only the keys set in `mo
 | `web-debug` | Playbook for verifying frontend behaviour by driving the live page |
 | `youtube-transcript` | Video title and captions as JSON (yt-dlp) |
 
-Packages: [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents) (async subagents in Herdr panes or Herdr Core terminals; the Herdr app is installed by the macOS package script on Apple Silicon, so run Pi inside it) with `scout`, `researcher`, `worker` and `deep` (long unattended research, reports to Obsidian) definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
+Packages: [pi-herdr-agents](https://github.com/giuseppecrj/pi-herdr-agents) (async subagents in Herdr panes or Herdr Core terminals; the Herdr app is installed by the macOS package script on Apple Silicon, so run Pi inside it; `~/.config/herdr-nvim/config.toml` turns off Herdr's Neovim file tree so `<leader>e` stays on neo-tree) with `scout`, `researcher`, `worker` and `deep` (long unattended research, reports to Obsidian) definitions in `dot_pi/agent/agents`, and [pi-obsidian](https://www.npmjs.com/package/pi-obsidian). See [`dot_pi/agent/extensions/README.md`](../dot_pi/agent/extensions/README.md) for details.
 
 Pi itself is installed separately. After the first apply on a new machine, install the extensions' dependencies (review the manifests first):
 
