@@ -82,6 +82,15 @@ cask "omniwm"
 EOF
 fi
 
+# Herdr desktop app: Pi subagents (pi-herdr-agents) run in its terminals.
+# Its cask is Apple Silicon only. Skip when the app is already there (e.g.
+# installed from herdr.dev); it updates itself.
+if [ "$(uname -m)" = "arm64" ] && [ ! -d /Applications/Herdr.app ]; then
+  brew bundle --no-upgrade --file=- <<'EOF'
+cask "herdr-app"
+EOF
+fi
+
 # Let the docker CLI find the Homebrew compose/buildx plugins
 mkdir -p "$HOME/.docker/cli-plugins"
 for plugin in docker-compose docker-buildx; do
