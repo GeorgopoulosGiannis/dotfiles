@@ -7,9 +7,9 @@
 #   wsname -w 3          clear workspace 3's label
 #   wsname --clear-all   clear the labels of the free workspaces 1-6
 #
-# OmniWM stores the label in ~/.config/omniwm/settings.toml (displayName). These labels
+# OmniWM stores the label in ~/.config/omniwm/settings.luau (displayName). These labels
 # are local only: the dotfiles pre-commit hook refuses to commit labels on workspaces 1-6.
-# Needs ipcEnabled = true in settings.toml.
+# Needs ipcEnabled = true in settings.luau.
 set -euo pipefail
 
 if [[ ${1:-} == --clear-all ]]; then

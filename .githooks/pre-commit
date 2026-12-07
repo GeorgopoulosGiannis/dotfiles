@@ -6,17 +6,18 @@
 
 # Labels on the free OmniWM workspaces 1-6 are temporary per-machine project names
 # (set with `wsname`) and must never be synced. Only 7-9 have permanent labels.
-omniwm=dot_config/omniwm/settings.toml
+# In settings.luau each workspace entry lists displayName before name.
+omniwm=dot_config/omniwm/private_settings.luau
 if git diff --cached --name-only | grep -qx "$omniwm"; then
   bad=$(git show ":$omniwm" | awk '
-    /^\[\[workspaces\]\]/ { if (dn != "" && name ~ /^"[1-6]"$/) print name; dn = ""; name = ""; inws = 1; next }
-    /^\[/ { if (dn != "" && name ~ /^"[1-6]"$/) print name; dn = ""; name = ""; inws = 0; next }
-    inws && /^displayName = / { dn = $0 }
-    inws && /^name = / { name = $3 }
-    END { if (dn != "" && name ~ /^"[1-6]"$/) print name }')
+    /^    workspaces = [{]/ { inws = 1; next }
+    inws && /^    [}]/ { inws = 0 }
+    inws && /^        [{]/ { dn = 0 }
+    inws && /^            displayName = / { dn = 1 }
+    inws && dn && /^            name = "[1-6]",/ { print $3 }')
   if [ -n "$bad" ]; then
-    echo "pre-commit: $omniwm has temporary labels on workspaces $(printf '%s\n' "$bad" | tr -d '"' | paste -sd ' ' -)." >&2
-    echo "  Clear them with \`wsname --clear-all\`, then \`chezmoi add ~/.config/omniwm/settings.toml\`." >&2
+    echo "pre-commit: $omniwm has temporary labels on workspaces $(printf '%s\n' "$bad" | tr -d '",' | paste -sd ' ' -)." >&2
+    echo "  Delete those displayName lines from the source file; the live labels can stay." >&2
     exit 1
   fi
 fi
