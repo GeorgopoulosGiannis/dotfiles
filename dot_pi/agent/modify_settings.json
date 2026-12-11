@@ -7,7 +7,7 @@
   "externalEditor" "nvim"
   "defaultProvider" (ternary "github-copilot" "anthropic" $work)
   "defaultModel" (ternary "gpt-6.1-sol" "claude-opus-5.5" $work)
-  "packages" (list "npm:pi-herdr-agents" "npm:pi-obsidian")
+  "packages" (list "npm:pi-herdr-agents" "npm:pi-obsidian" "npm:pi-nvim")
   "compaction" (dict "enabled" true)
 -}}
 {{- $fragment := joinPath .chezmoi.homeDir ".local/share/dotfiles-work/pi/settings.json" -}}
