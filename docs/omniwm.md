@@ -1,6 +1,6 @@
 # Window manager (OmniWM)
 
-[OmniWM](https://omniwm.app) tiles windows with Hyprland-style Dwindle: each new window splits the focused tile in half, so everything on a workspace stays visible. With apps pinned to workspaces and terminal splits left to tmux, a workspace rarely holds more than a few windows. Any workspace can switch to niri-style scrolling columns instead. The cask is installed only on Apple Silicon with macOS 26+. Grant Accessibility and Input Monitoring on first launch and quit Rectangle or any other window manager.
+[OmniWM](https://omniwm.app) tiles windows with Hyprland-style Dwindle: each new window splits the focused tile in half, so everything on a workspace stays visible. With apps pinned to workspaces and terminal splits left to Herdr, a workspace rarely holds more than a few windows. Any workspace can switch to niri-style scrolling columns instead. The cask is installed only on Apple Silicon with macOS 26+. Grant Accessibility and Input Monitoring on first launch and quit Rectangle or any other window manager.
 
 <kbd>Caps Lock</kbd> is Hyper (<kbd>Ctrl</kbd>+<kbd>Opt</kbd>+<kbd>Cmd</kbd>), so no binding steals <kbd>Option</kbd> from Neovim or typing; add <kbd>Shift</kbd> for the "move" variant.
 

@@ -1,6 +1,6 @@
 # dotfiles
 
-My macOS and Debian setup, managed with [chezmoi](https://www.chezmoi.io). Built for running several coding agents in tmux at once.
+My macOS and Debian setup, managed with [chezmoi](https://www.chezmoi.io). Built for running several coding agents at once: in Herdr on my Mac, in tmux over SSH and on servers.
 
 ![Ghostty with tmux: Neovim with the file tree and LSP hover, Pi coding agent, and the Pi extensions](docs/screenshots/showcase.png)
 
@@ -29,7 +29,7 @@ Full install steps for macOS and Debian are in [docs/install.md](docs/install.md
 | Area | Tools |
 |------|-------|
 | Shell | zsh, powerlevel10k, vi mode |
-| Terminal | Ghostty, tmux |
+| Terminal | Ghostty, Herdr (local agent panes), tmux (SSH and servers) |
 | Window manager | [OmniWM](docs/omniwm.md): dwindle (BSP) tiling, Caps Lock as Hyper |
 | Editor | [Neovim 0.12](dot_config/nvim/README.md), plain vim on servers |
 | Coding agent | [Pi](docs/pi.md) with extensions, skills and subagents |
