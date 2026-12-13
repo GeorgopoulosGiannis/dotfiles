@@ -6,6 +6,10 @@ vim.pack.add {
 -- reveal=false: follow_current_file otherwise implies a reveal, which prompts
 -- "File not in cwd. Change cwd to ...?" for files outside the cwd.
 vim.keymap.set('n', '\\', function() require('neo-tree.command').execute { toggle = true, reveal = false } end, { desc = 'NeoTree toggle', silent = true })
+-- Same toggle on <leader>e: herdr-nvim (Herdr app, tree = "nvim") opens the
+-- explorer it finds on <leader>e at startup, recognized by "NeoTree" in the
+-- desc; without it, it falls back to netrw's :Lexplore.
+vim.keymap.set('n', '<leader>e', function() require('neo-tree.command').execute { toggle = true, reveal = false } end, { desc = 'NeoTree toggle (explorer)', silent = true })
 
 --- Copy a value derived from the node under the cursor to the clipboard.
 ---@param label string
