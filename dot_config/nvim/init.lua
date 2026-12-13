@@ -127,10 +127,22 @@ do
   -- Won't work in every terminal/tmux setup; <C-\><C-n> always does.
   vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' })
 
-  vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
-  vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
-  vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
-  vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
+  -- Move between windows; at the edge, continue into the neighbouring Herdr
+  -- pane (HC_TERMINAL_SOCKET: running inside a Herdr terminal). Herdr's
+  -- ctrl-nav mod passes ctrl-h/j/k/l through to nvim panes.
+  local function nav(wincmd, direction)
+    return function()
+      local win = vim.api.nvim_get_current_win()
+      vim.cmd('wincmd ' .. wincmd)
+      if win == vim.api.nvim_get_current_win() and vim.env.HC_TERMINAL_SOCKET and vim.fn.executable 'herdr-app' == 1 then
+        vim.system { 'herdr-app', 'do', 'pane.go', vim.json.encode { direction = direction } }
+      end
+    end
+  end
+  vim.keymap.set('n', '<C-h>', nav('h', 'left'), { desc = 'Move focus to the left window/pane' })
+  vim.keymap.set('n', '<C-l>', nav('l', 'right'), { desc = 'Move focus to the right window/pane' })
+  vim.keymap.set('n', '<C-j>', nav('j', 'down'), { desc = 'Move focus to the lower window/pane' })
+  vim.keymap.set('n', '<C-k>', nav('k', 'up'), { desc = 'Move focus to the upper window/pane' })
 
   vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Highlight when yanking (copying) text',
