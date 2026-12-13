@@ -61,7 +61,11 @@
     "cmd-e": "mod.open:herdr-nvim",
     "cmd-o": "herdr-nvim.pick",
     "cmd-shift-e": "herdr-nvim.reveal",
-    "cmd-l": "pane.go:right"
+    "cmd-l": "pane.go:right",
+    "ctrl-h": "ctrl-nav.left",
+    "ctrl-j": "ctrl-nav.down",
+    "ctrl-k": "ctrl-nav.up",
+    "ctrl-l": "ctrl-nav.right"
   },
   "terminal": {
     "cmd-f": "terminal.search",

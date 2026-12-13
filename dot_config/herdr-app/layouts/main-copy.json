@@ -462,6 +462,14 @@
       },
       "edge": "bottom",
       "align": "end"
+    },
+    {
+      "id": "ctrl-nav",
+      "content": {
+        "mod": "ctrl-nav"
+      },
+      "edge": "bottom",
+      "align": "start"
     }
   ]
 }
