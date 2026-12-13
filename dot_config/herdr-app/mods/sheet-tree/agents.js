@@ -307,7 +307,9 @@ export class AgentList {
     const tab = tabInfo?.tab;
     const tabLabel = tab?.named ? tab.name : `tab ${(tabInfo?.i ?? 0) + 1}`;
     // Pi titles itself "π - <folder>"; the folder is already the space, so only a real title counts.
-    const raw = clean(a.title).replace(/^π\s*-\s*/u, "").trim();
+    // Pi's named form is "π - <name> - <folder>": drop the folder when it is the space's.
+    let raw = clean(a.title).replace(/^π\s*-\s*/u, "").trim();
+    if (a.space_name && raw.endsWith(` - ${a.space_name}`)) raw = raw.slice(0, -(a.space_name.length + 3)).trim();
     const boring = !raw || raw === a.program?.name || raw.toLowerCase() === a.program?.key
       || raw === a.space_name || /^[~/]/.test(raw) || raw.includes("@");
     const title = a.pane_name || (!boring ? raw : tab?.named ? tab.name : a.program?.name || "agent");
