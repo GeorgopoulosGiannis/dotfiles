@@ -57,3 +57,7 @@ docs
 {{ if ne .chezmoi.os "darwin" }}
 Library
 {{ end }}
+
+# Herdr regenerates these editor type files in every mod folder
+.config/herdr-app/mods/*/gpui-kit.d.ts
+.config/herdr-app/mods/*/jsconfig.json
