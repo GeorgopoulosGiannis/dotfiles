@@ -47,6 +47,9 @@
 	mnemonicPrefix = true
 [rerere]
 	enabled = true
+[alias]
+	# Force-delete local branches whose upstream was deleted (e.g. squash-merged PRs).
+	gone = !git fetch --prune && git for-each-ref --format='%(if:equals=[gone])%(upstream:track)%(then)%(refname:short)%(end)' refs/heads | xargs -r git branch -D
 {{- if (get . "work" | default false) }}
 # Work-only rules (e.g. work email per org) live in the private dotfiles-work repo.
 [include]
