@@ -1,0 +1,16 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Herdr app preferences. Herdr also writes this file, so set only the keys
+       managed here and keep whatever else is in the live file. */ -}}
+{{- $settings := dict
+  "zoom" 1
+  "sounds" (dict "enabled" true)
+  "font_ligatures" false
+  "minimum_contrast" 1
+  "layouts" (dict "dev" (dict
+    "space_marks" "letter"
+    "sidebar_button" "rail"
+    "helpers" "show"))
+-}}
+{{- $live := dict -}}
+{{- if .chezmoi.stdin -}}{{- $live = fromJson .chezmoi.stdin -}}{{- end -}}
+{{ toPrettyJson (mergeOverwrite $live $settings) -}}

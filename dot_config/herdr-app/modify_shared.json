@@ -1,0 +1,13 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Herdr UI state shared by mods. Most of it is runtime state (ids, timestamps),
+       so pin only the choices that define the setup: the active layout, the
+       herdr-nvim file tree, agent sorting and the dev sidebar width. */ -}}
+{{- $shared := dict
+  "layout" "dev"
+  "herdr-nvim.tree" "nvim"
+  "agents.sort" "grouped"
+  "[\"sidebar.width\",\"dev\"]" 403
+-}}
+{{- $live := dict -}}
+{{- if .chezmoi.stdin -}}{{- $live = fromJson .chezmoi.stdin -}}{{- end -}}
+{{ toJson (mergeOverwrite $live $shared) -}}
