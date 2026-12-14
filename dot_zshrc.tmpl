@@ -87,6 +87,7 @@ zstyle ':completion:*' menu select
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
 # Eza Aliases (only if eza is installed)
+# Use `command ls` for the real BSD ls with standard flags.
 if (( $+commands[eza] )); then
   alias ls='eza --color=always --group-directories-first --icons=auto'
   alias la='eza -a --color=always --group-directories-first --icons=auto'
