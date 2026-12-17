@@ -3,7 +3,7 @@
 name: scout
 description: Fast codebase recon — explores files, finds patterns, maps architecture
 tools: read, grep, find, ls
-model: {{ if (get . "work" | default false) }}github-copilot/gpt-6-luna{{ else }}anthropic/claude-haiku-5-5{{ end }}
+model: anthropic/claude-haiku-5-5
 thinking: low
 system-prompt: append
 auto-exit: true

@@ -3,7 +3,7 @@
 name: deep
 description: Long, unattended deep research or analysis (e.g. overnight) driven by a written brief; writes a report file
 tools: read, grep, find, ls, bash, write, edit, web_search, web_fetch, subagent
-model: {{ if (get . "work" | default false) }}github-copilot/gpt-6.1-sol{{ else }}anthropic/claude-opus-5-5{{ end }}
+model: anthropic/claude-opus-5-5
 thinking: xhigh
 system-prompt: append
 auto-exit: true

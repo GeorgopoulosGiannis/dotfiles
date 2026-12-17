@@ -32,16 +32,15 @@ When changing my Pi, Neovim, or other managed configuration:
 
 - Reuse chezmoi's existing boolean `work`; do not introduce a second work/personal flag
   or hostname rules. It is separate from the `dev`/`server` installation profile.
-- `work=true`: `github-copilot` / `gpt-6.1-sol`.
-- `work=false` (or unset): `anthropic` / `claude-opus-5.5`.
+- Both work and personal: `anthropic` / `claude-opus-5.5`.
 - Pi stores provider and model separately; do not put `anthropic/` in `defaultModel`.
 - These defaults live in `dot_pi/agent/modify_settings.json`, a chezmoi modify-template that
   sets only the managed keys and keeps keys Pi writes itself. Edit it for Pi settings
   changes; never `chezmoi add` the live settings.json.
-- Subagent models (pi-herdr-agents) live in `dot_pi/agent/agents/*.md.tmpl`
-  and use the same `work` switch (`provider/model` form is fine there):
-  scout/researcher `github-copilot/gpt-6-luna` vs `anthropic/claude-haiku-5-5`;
-  worker `github-copilot/gpt-6.1-sol` vs `anthropic/claude-sonnet-5-5`.
+- Subagent models (pi-herdr-agents) live in `dot_pi/agent/agents/*.md.tmpl`:
+  scout/researcher use `anthropic/claude-haiku-5-5`;
+  worker uses `anthropic/claude-sonnet-5-5`;
+  deep uses `anthropic/claude-opus-5-5`.
 - `.chezmoi.toml.tmpl` preserves/prompts for `data.work`; credentials are never template data.
 - Personal Claude access uses Pi's own `/login anthropic` subscription flow, not copied
   Claude Code credentials. Login and model availability must be checked on that machine.

@@ -5,8 +5,8 @@
 {{- $work := get . "work" | default false -}}
 {{- $settings := dict
   "externalEditor" "nvim"
-  "defaultProvider" (ternary "github-copilot" "anthropic" $work)
-  "defaultModel" (ternary "gpt-6.1-sol" "claude-opus-5.5" $work)
+  "defaultProvider" "anthropic"
+  "defaultModel" "claude-opus-5.5"
   "packages" (list "npm:pi-herdr-agents" "npm:pi-obsidian")
   "compaction" (dict "enabled" true)
 -}}
