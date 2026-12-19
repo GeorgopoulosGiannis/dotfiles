@@ -9,3 +9,12 @@ theme = TokyoNight Storm
 shell-integration-features = ssh-terminfo,ssh-env
 
 macos-option-as-alt = true
+
+# write_screen_file = history + visible screen (write_scrollback_file is
+# history only, so recent output still on screen would be missing).
+# Open the scrollback in Neovim at the bottom (last output) to copy with the
+# keyboard. Ctrl-U clears the prompt line, then type `nvim +<path>` and Enter.
+# Only use at a shell prompt: in a TUI the keystrokes go to that program.
+keybind = super+shift+e=text:\x15nvim\x20+\x20
+keybind = chain=write_screen_file:paste
+keybind = chain=text:\r
