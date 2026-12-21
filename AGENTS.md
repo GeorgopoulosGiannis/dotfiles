@@ -39,8 +39,7 @@ When changing my Pi, Neovim, or other managed configuration:
   changes; never `chezmoi add` the live settings.json.
 - Subagent models (pi-herdr-agents) live in `dot_pi/agent/agents/*.md.tmpl`:
   scout/researcher use `anthropic/claude-haiku-5-5`;
-  worker uses `anthropic/claude-sonnet-5-5`;
-  deep uses `anthropic/claude-opus-5-5`.
+  worker uses `anthropic/claude-sonnet-5-5`.
 - `.chezmoi.toml.tmpl` preserves/prompts for `data.work`; credentials are never template data.
 - Personal Claude access uses Pi's own `/login anthropic` subscription flow, not copied
   Claude Code credentials. Login and model availability must be checked on that machine.

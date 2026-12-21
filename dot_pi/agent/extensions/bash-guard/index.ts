@@ -67,7 +67,6 @@ const _isSubagent = Boolean(process.env.PI_SUBAGENT_ID || process.env.PI_SUBAGEN
 // all-or-nothing `spawning` switch). Roles not listed here keep the package's own rules.
 const ALLOWED_CHILD_AGENTS: Record<string, string[]> = {
 	worker: ["scout", "researcher"],
-	deep: ["scout", "researcher"],
 };
 
 export default function (pi: ExtensionAPI) {
