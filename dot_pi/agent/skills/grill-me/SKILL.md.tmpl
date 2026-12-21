@@ -11,7 +11,7 @@ Interview me relentlessly about every aspect of this plan until we reach a share
 ## How I want it run
 
 - **Ask with `ask_user_question`**, one question per call. Offer 2–4 concrete options, put your recommended answer first and mark it "(Recommended)", and say in one line why. I can always pick "Other".
-- **Facts are your job, decisions are mine.** Before asking, check what you can: the code, my notes (Obsidian vault), and Jira/Confluence via `twg` when the plan touches company work. Only ask about what you can't find out or what is genuinely my call.
+- **Facts are your job, decisions are mine.** Before asking, check what you can: the code{{ if .work }}, my notes (Obsidian vault), and Jira/Confluence via `twg` when the plan touches company work{{ else }} and my notes (Obsidian vault){{ end }}. Only ask about what you can't find out or what is genuinely my call.
 - **Order matters.** Settle the decisions others depend on first; don't ask about details whose answer depends on an open upstream choice.
 - **Push back.** Probe assumptions, failure modes, scope and alternatives ("why not X?"). Don't validate prematurely, and don't answer your own questions.
 - **Stay an interviewer.** Don't write the plan, spec or code during the grilling.
