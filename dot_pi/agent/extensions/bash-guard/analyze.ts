@@ -218,6 +218,52 @@ function segments(tokens: Token[]): Segment[] {
 	return out;
 }
 
+// Hard-block patterns for subagent (headless) mode. Criteria: unrecoverable by default AND
+// unlikely to be intentional in an automated context. Fewer false positives over broad coverage —
+// the interactive prompt handles the rest for main sessions. Patterns run on the normalized command
+// (comments and heredoc bodies dropped); `rm` and power commands must sit in command position, so
+// paths like /tmp/rm-x or `grep shutdown` don't match.
+export const HEADLESS_BLOCKED: Array<{ pattern: RegExp; reason: string }> = [
+	// Recursive deletion
+	{ pattern: /(?:^\s*|[;&|(`]\s*|\b(?:sudo|xargs|exec|time|nohup)\s+(?:-\S+\s+)*)rm\b[^;&|\n]*\s-(?:[a-zA-Z]*[rR][a-zA-Z]*\b|-recursive\b)/, reason: "recursive delete (rm -r / -rf / -Rf)" },
+	// Privilege escalation
+	{ pattern: /\bsudo\b/, reason: "elevated privileges (sudo)" },
+	// Remote code execution via pipe-to-shell
+	{ pattern: /\b(curl|wget)\b[^#\n]*\|\s*(ba?sh|zsh|fish|dash|sh)\b/, reason: "pipe to shell (remote code execution)" },
+	// Disk / filesystem destruction
+	{ pattern: /\bmkfs/, reason: "filesystem formatting (mkfs)" },
+	{ pattern: /\bnewfs_\w+/, reason: "filesystem formatting (newfs_*)" },
+	{ pattern: /\bwipefs\b/, reason: "disk signature wipe" },
+	{ pattern: /\bdiskutil\s+(erase|zeroDisk|secureErase|reformat)/i, reason: "destructive disk operation (diskutil)" },
+	{ pattern: /\bdd\b[^#\n]*\bof=\/dev\//, reason: "raw disk write (dd of=/dev/...)" },
+	{ pattern: /\b(parted|fdisk|gdisk|sgdisk)\b/, reason: "partition table management" },
+	{ pattern: /\bcryptsetup\b/, reason: "disk encryption management" },
+	{ pattern: /\bzpool\b/, reason: "ZFS pool management" },
+	// System power
+	{ pattern: /(?:^\s*|[;&|(`]\s*|\b(?:sudo|xargs|exec|time|nohup)\s+(?:-\S+\s+)*)(shutdown|reboot|halt|poweroff)\b/, reason: "system power operation" },
+	// Infrastructure teardown
+	{ pattern: /\bterraform\s+destroy\b/, reason: "infrastructure teardown (terraform destroy)" },
+	{ pattern: /\bkubectl\s+delete\b/, reason: "Kubernetes resource deletion" },
+	{ pattern: /\baws\s+s3\s+rm\b[^#\n]*--recursive/, reason: "bulk S3 deletion (aws s3 rm --recursive)" },
+	// Destructive git operations
+	{ pattern: /\bgit\s+commit\b/, reason: "git commit (commits are main-session operations)" },
+	{ pattern: /\bgit\s+pull\b/, reason: "git pull (pulls are main-session operations)" },
+	{ pattern: /\bgit\s+push\b/, reason: "git push (pushes are main-session operations)" },
+	{ pattern: /\bgit\s+reset\b[^#\n]*--hard\b/, reason: "discard all uncommitted changes (git reset --hard)" },
+	{ pattern: /\bgit\s+clean\b[^#\n]*-[a-zA-Z]*f/, reason: "delete untracked files (git clean -f)" },
+	{ pattern: /\bgit\s+reflog\s+expire\b/, reason: "expire reflog (removes recovery history)" },
+	{ pattern: /\bgit\s+gc\b[^#\n]*--prune\b/, reason: "prune unreachable objects (git gc --prune)" },
+];
+
+/** Reason a subagent may not run this command, or null. */
+export function headlessBlock(command: string): string | null {
+	// Blank out quoted strings (data, e.g. grep patterns) but keep `sh -c '…'` payloads, which run.
+	const cmd = normalize(command).replace(/(-c\s+)?(['"])((?:\\.|(?!\2).)*)\2/g, (_m, c, _q, body) =>
+		c ? `; ${body} ;` : "''",
+	);
+	return HEADLESS_BLOCKED.find(({ pattern }) => pattern.test(cmd))?.reason ?? null;
+}
+
 // ---------------------------------------------------------------- analysis
 
 export function analyze(command: string, ctx: PathContext): Verdict {

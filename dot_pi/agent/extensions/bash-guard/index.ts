@@ -3,7 +3,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { DynamicBorder, isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import type { SelectItem } from "@earendil-works/pi-tui";
 import { Container, SelectList, Text } from "@earendil-works/pi-tui";
-import { analyze, makeContext, type Verdict } from "./analyze.ts";
+import { analyze, headlessBlock, makeContext, type Verdict } from "./analyze.ts";
 
 async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict: Verdict): Promise<"run" | "abort"> {
 	if (!ctx.hasUI) return "abort";
@@ -63,41 +63,6 @@ async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict:
 // is no user to answer a prompt).
 const _isSubagent = Boolean(process.env.PI_SUBAGENT_ID || process.env.PI_SUBAGENT_NAME);
 
-// Hard-block patterns for subagent (headless) mode. Criteria: unrecoverable by default AND
-// unlikely to be intentional in an automated context. Fewer false positives over broad coverage —
-// the interactive prompt handles the rest for main sessions.
-const HEADLESS_BLOCKED: Array<{ pattern: RegExp; reason: string }> = [
-	// Recursive deletion
-	{ pattern: /(?<!\bgit\s+)\brm\b[^#\n]*\s-(?:[a-zA-Z]*[rR]|-\brecursive\b)/, reason: "recursive delete (rm -r / -rf / -Rf)" },
-	// Privilege escalation
-	{ pattern: /\bsudo\b/, reason: "elevated privileges (sudo)" },
-	// Remote code execution via pipe-to-shell
-	{ pattern: /\b(curl|wget)\b[^#\n]*\|\s*(ba?sh|zsh|fish|dash|sh)\b/, reason: "pipe to shell (remote code execution)" },
-	// Disk / filesystem destruction
-	{ pattern: /\bmkfs/, reason: "filesystem formatting (mkfs)" },
-	{ pattern: /\bnewfs_\w+/, reason: "filesystem formatting (newfs_*)" },
-	{ pattern: /\bwipefs\b/, reason: "disk signature wipe" },
-	{ pattern: /\bdiskutil\s+(erase|zeroDisk|secureErase|reformat)/i, reason: "destructive disk operation (diskutil)" },
-	{ pattern: /\bdd\b[^#\n]*\bof=\/dev\//, reason: "raw disk write (dd of=/dev/...)" },
-	{ pattern: /\b(parted|fdisk|gdisk|sgdisk)\b/, reason: "partition table management" },
-	{ pattern: /\bcryptsetup\b/, reason: "disk encryption management" },
-	{ pattern: /\bzpool\b/, reason: "ZFS pool management" },
-	// System power
-	{ pattern: /\b(shutdown|reboot|halt|poweroff)\b/, reason: "system power operation" },
-	// Infrastructure teardown
-	{ pattern: /\bterraform\s+destroy\b/, reason: "infrastructure teardown (terraform destroy)" },
-	{ pattern: /\bkubectl\s+delete\b/, reason: "Kubernetes resource deletion" },
-	{ pattern: /\baws\s+s3\s+rm\b[^#\n]*--recursive/, reason: "bulk S3 deletion (aws s3 rm --recursive)" },
-	// Destructive git operations
-	{ pattern: /\bgit\s+commit\b/, reason: "git commit (commits are main-session operations)" },
-	{ pattern: /\bgit\s+pull\b/, reason: "git pull (pulls are main-session operations)" },
-	{ pattern: /\bgit\s+push\b/, reason: "git push (pushes are main-session operations)" },
-	{ pattern: /\bgit\s+reset\b[^#\n]*--hard\b/, reason: "discard all uncommitted changes (git reset --hard)" },
-	{ pattern: /\bgit\s+clean\b[^#\n]*-[a-zA-Z]*f/, reason: "delete untracked files (git clean -f)" },
-	{ pattern: /\bgit\s+reflog\s+expire\b/, reason: "expire reflog (removes recovery history)" },
-	{ pattern: /\bgit\s+gc\b[^#\n]*--prune\b/, reason: "prune unreachable objects (git gc --prune)" },
-];
-
 // Which roles a subagent role may launch with the `subagent` tool (pi-herdr-agents only has an
 // all-or-nothing `spawning` switch). Roles not listed here keep the package's own rules.
 const ALLOWED_CHILD_AGENTS: Record<string, string[]> = {
@@ -137,16 +102,15 @@ export default function (pi: ExtensionAPI) {
 						"Report the exact command to the parent agent so the user can approve it.",
 				};
 			}
-			for (const { pattern, reason } of HEADLESS_BLOCKED) {
-				if (pattern.test(command)) {
-					return {
-						block: true,
-						reason:
-							`Blocked by bash-guard: ${reason}. ` +
-							"This is a non-interactive subagent session — catastrophic operations are not permitted. " +
-							"Propose a safer alternative or ask the parent agent to confirm with the user.",
-					};
-				}
+			const reason = headlessBlock(command);
+			if (reason) {
+				return {
+					block: true,
+					reason:
+						`Blocked by bash-guard: ${reason}. ` +
+						"This is a non-interactive subagent session — catastrophic operations are not permitted. " +
+						"Propose a safer alternative or ask the parent agent to confirm with the user.",
+				};
 			}
 		});
 		return;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze, normalize, type PathContext, type Tier } from "./analyze.ts";
+import { analyze, headlessBlock, normalize, type PathContext, type Tier } from "./analyze.ts";
 
 // Synthetic context: no git calls needed except for `cd` (which resolves to null roots here).
 const repo = "/work/proj";
@@ -172,4 +172,31 @@ test("snow sql -f reads the file", async () => {
 	writeFileSync(`${dir}/w.sql`, "SELECT 1; INSERT INTO t VALUES (1);");
 	assert.equal(analyze(`snow sql -c c -f ${dir}/r.sql`, ctx).tier, "allow");
 	assert.equal(analyze(`snow sql -c c -f ${dir}/w.sql`, ctx).tier, "prompt");
+});
+
+test("headless block list (subagents)", () => {
+	const blocked: string[] = [
+		"rm -rf build",
+		"cd x && rm -rf d",
+		"rm -fr d",
+		"rm --recursive d",
+		"find . -name x | xargs rm -r",
+		"echo; rm -Rf /",
+		"sudo shutdown -h now",
+		"reboot",
+		"git reset --hard HEAD",
+		"bash -c 'rm -rf ~/x'",
+		'sh -c "cd /; reboot"',
+	];
+	const allowed: string[] = [
+		"ls /tmp/rm-tsc | grep -rn foo",
+		"rm tests/a.py; find tests -type f | xargs grep -r x",
+		'grep -n "shutdown\\|section" dist/x.js',
+		"rg -n 'reboot|halt' src",
+		"python3 - <<'EOF'\nimport os\nos.system('rm -rf x')\nprint('shutdown')\nEOF",
+		"cd /tmp/rm-smoke && ls -R",
+		"git rm -r --cached dir",
+	];
+	for (const c of blocked) assert.ok(headlessBlock(c), `expected block: ${c}`);
+	for (const c of allowed) assert.equal(headlessBlock(c), null, `expected allow: ${c}`);
 });
