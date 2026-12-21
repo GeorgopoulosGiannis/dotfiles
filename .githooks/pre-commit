@@ -23,6 +23,8 @@ if git diff --cached --name-only | grep -qx "$omniwm"; then
 fi
 
 if command -v betterleaks >/dev/null 2>&1; then
-  exec betterleaks git --pre-commit --staged --redact --no-banner .
+  # betterleaks 2 dropped `git --pre-commit --staged`; scan the staged diff instead.
+  git diff --cached --no-color --no-ext-diff | betterleaks stdin --redact --no-banner
+  exit
 fi
 echo "pre-commit: betterleaks not found, skipping the secret scan (brew install betterleaks)" >&2
