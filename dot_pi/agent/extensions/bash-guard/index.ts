@@ -120,10 +120,20 @@ export default function (pi: ExtensionAPI) {
 			});
 		}
 
-		// Subagent mode: hard-block catastrophic operations, no prompting.
-		pi.on("tool_call", async (event) => {
+		// Subagent mode: hard-block catastrophic operations and remote changes, no prompting.
+		pi.on("tool_call", async (event, ctx) => {
 			if (!isToolCallEventType("bash", event)) return;
 			const command = event.input.command;
+			const remote = analyze(command, makeContext(ctx.cwd)).remote;
+			if (remote.length) {
+				return {
+					block: true,
+					reason:
+						`Blocked by bash-guard: ${remote.join("; ")}. ` +
+						"Subagents may not change remote systems other people can see. " +
+						"Report the exact command to the parent agent so the user can approve it.",
+				};
+			}
 			for (const { pattern, reason } of HEADLESS_BLOCKED) {
 				if (pattern.test(command)) {
 					return {

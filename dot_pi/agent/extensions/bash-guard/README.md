@@ -80,7 +80,9 @@ a focused set of catastrophic/unrecoverable operations is hard-blocked with no u
 | `git reflog expire` | Remove recovery history |
 | `git gc --prune` | Prune unreachable objects |
 
-All other commands (including routine git operations) pass through unaffected.
+Remote changes (the same rules as the main session's remote tier) are also blocked, so a
+subagent cannot edit Confluence, open PRs or write to AWS on its own. All other commands
+(including routine git operations) pass through unaffected.
 
 bash-guard also limits which roles a subagent may launch, keyed on `PI_SUBAGENT_AGENT`
 (`ALLOWED_CHILD_AGENTS` in [`index.ts`](index.ts)): `worker` and `deep` may only launch `scout` or
