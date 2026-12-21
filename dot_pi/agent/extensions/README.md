@@ -13,7 +13,6 @@ editing). Each lives in its own folder. For type-checking and tests, see [DEVELO
 | [`bash-guard`](bash-guard/README.md) | Sorts agent `bash` calls into run silently / confirm (Abort by default) / hard-block, based on what they do and where (inside the repo vs outside). Subagents use a fixed hard-block list. |
 | [`browser`](browser/README.md) | Playwright-driven headless Chromium tools (`browser_*`) for debugging live web apps; off by default, enabled per session with `/browser on`. |
 | [`custom-header`](custom-header/index.ts) | Startup header with a "binary π" logo; `/builtin-header` restores the default. |
-| [`diagrams`](diagrams/README.md) | `diagram` tool: interactive Archify diagrams with an inline terminal preview and a live browser viewer; `/diagram auto\|always\|off`, `/diagrams`. |
 | [`task`](task/index.ts) | `/task`: pick an open Obsidian task note (★ = has `## Handoff`) and start the agent scoped to just that note and its project. |
 | [`terminal-title`](terminal-title/index.ts) | Terminal title `π - <session name or first prompt>` instead of `π - <folder>`, so Herdr's sidebar and tabs can tell Pi sessions in one repo apart. |
 | [`web-fetch`](web-fetch/README.md) | `web_fetch` tool: URL → readable markdown (HTML, PDF, text), with a guarded Jina Reader fallback. |
