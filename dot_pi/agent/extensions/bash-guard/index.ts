@@ -8,8 +8,11 @@ import { analyze, makeContext, type Verdict } from "./analyze.ts";
 async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict: Verdict): Promise<"run" | "abort"> {
 	if (!ctx.hasUI) return "abort";
 
-	const reasonsText = verdict.reasons.map((r) => `• ${r}`).join("\n");
-	const body = `${reasonsText}\n\nCommand:\n${command}`;
+	// Title states why; extra reasons (if any) are listed above the command.
+	const [first, ...rest] = verdict.reasons;
+	const title = `bash-guard: ${first ?? "confirm risky command"}`;
+	const more = rest.length ? `Also:\n${rest.map((r) => `• ${r}`).join("\n")}\n\n` : "";
+	const body = `${more}Command:\n${command}`;
 
 	// Abort is first so a reflexive Enter cancels; running needs a deliberate ↓ + Enter.
 	const items: SelectItem[] = [
@@ -20,7 +23,7 @@ async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict:
 	const choice = await ctx.ui.custom<"run" | "abort">((tui, theme, _kb, done) => {
 		const container = new Container();
 		container.addChild(new DynamicBorder((s: string) => theme.fg("warning", s)));
-		container.addChild(new Text(theme.fg("warning", theme.bold("bash-guard: confirm risky command")), 1, 0));
+		container.addChild(new Text(theme.fg("warning", theme.bold(title)), 1, 0));
 		container.addChild(new Text(body, 1, 0));
 
 		const list = new SelectList(items, items.length, {
@@ -48,7 +51,7 @@ async function promptRunOrAbort(ctx: ExtensionContext, command: string, verdict:
 	}, {
 		overlay: true,
 		// Report pi as blocked (OSC 7501) so Herdr shows that this session needs the user.
-		blocked: { kind: "permission", message: "bash-guard: confirm risky command" },
+		blocked: { kind: "permission", message: title },
 	});
 
 	return choice ?? "abort";
