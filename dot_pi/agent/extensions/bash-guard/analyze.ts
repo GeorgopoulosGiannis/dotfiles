@@ -5,20 +5,26 @@
 //   prompt - ask the user; the dialog defaults to Abort
 //   block  - never run; no override
 //
-// Risk depends on *where* a command acts: deleting or writing inside the current
-// git repo (recoverable) or in temp dirs is fine; touching paths outside the
-// project, home, root or .git is not.
+// What deserves a prompt:
+//   1. Remote mutations that other people can see (AWS, GitHub, Jira/Confluence, Snowflake,
+//      HTTP writes, deploys, publishes). Each remote CLI has an allowlist of read verbs;
+//      anything else asks.
+//   2. Local changes that cannot be undone: destructive git, recursive deletes, deletes outside
+//      a git repo, `chezmoi apply`, sudo.
+//   3. Writes to sensitive files (credentials, shell rc files, launch agents, /etc, .git).
+//      Writes anywhere else run silently.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import shellQuote from "shell-quote";
 
 export type Tier = "allow" | "prompt" | "block";
-export type Finding = { tier: Tier; reason: string };
-export type Verdict = { tier: Tier; reasons: string[] };
+export type Finding = { tier: Tier; reason: string; remote?: boolean };
+export type Verdict = { tier: Tier; reasons: string[]; remote: string[] };
 
 export type PathContext = {
-	/** Absolute cwd the command starts in. */
+	/** Absolute cwd the command starts in (updated as `cd` is tracked). */
 	cwd: string;
 	/** Git work-tree root containing cwd, or null when cwd is not in a repo. */
 	root: string | null;
@@ -29,7 +35,7 @@ export type PathContext = {
 };
 
 type OpToken = { op: string; pattern?: string };
-type Token = string | OpToken;
+type Token = string | OpToken | { comment: string };
 
 const VAR = "\u0000$"; // marker for unexpanded $VAR / $( in parsed words
 const RANK: Record<Tier, number> = { allow: 0, prompt: 1, block: 2 };
@@ -65,13 +71,20 @@ export function makeContext(cwd: string): PathContext {
 type Loc = "repo" | "cwd" | "scratch" | "outside" | "protected" | "unknown";
 
 const within = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith("/") ? dir : dir + "/");
+const isUnresolved = (raw: string) => raw.includes(VAR) || raw.includes("`") || raw.startsWith("$");
+const show = (raw: string) => raw.replaceAll(VAR, "$");
+
+/** Absolute path for a word, or null when it contains an unexpanded variable. */
+function resolve(raw: string, cwd: string, ctx: PathContext): string | null {
+	if (isUnresolved(raw)) return null;
+	if (raw === "~" || raw.startsWith("~/")) return ctx.home + raw.slice(1);
+	if (raw.startsWith("~")) return "/"; // ~otheruser: treat as outside everything we know
+	return path.resolve(cwd, raw);
+}
 
 function locate(raw: string, cwd: string, ctx: PathContext): Loc {
-	if (raw.includes(VAR) || raw.includes("`") || raw.startsWith("$")) return "unknown";
-	let p = raw;
-	if (p === "~" || p.startsWith("~/")) p = ctx.home + p.slice(1);
-	else if (p.startsWith("~")) return "outside"; // ~otheruser
-	p = path.resolve(cwd, p);
+	const p = resolve(raw, cwd, ctx);
+	if (p === null) return "unknown";
 	if (DEV_SINKS.has(p)) return "scratch";
 	if (p.startsWith("/dev/")) return "protected";
 
@@ -85,22 +98,63 @@ function locate(raw: string, cwd: string, ctx: PathContext): Loc {
 	return within(p, ctx.cwd) ? "cwd" : "outside";
 }
 
+// Files whose modification can lock you out, leak credentials or change every future shell.
+const SENSITIVE_HOME = [
+	".ssh", ".aws", ".gnupg", ".kube", ".docker", ".config/gh", ".netrc", ".npmrc", ".pypirc", ".gitconfig",
+	".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".profile",
+	"Library/LaunchAgents", ".pi/agent/auth.json",
+];
+const SENSITIVE_SYSTEM = ["/etc", "/private/etc", "/usr", "/bin", "/sbin", "/System", "/Library", "/var", "/private/var", "/opt"];
+
+/** Why writing to this path is sensitive, or null when it is fine. */
+function sensitive(p: string, ctx: PathContext): string | null {
+	if (DEV_SINKS.has(p) || ctx.scratch.some((s) => within(p, s))) return null;
+	if (p.startsWith("/dev/")) return "a device";
+	for (const r of [ctx.root, ...(ctx.pinned ?? [])]) if (r && within(p, path.join(r, ".git"))) return "git internals (.git)";
+	if (ctx.root && within(p, ctx.root)) return null;
+	for (const s of SENSITIVE_HOME) if (within(p, path.join(ctx.home, s))) return `a sensitive file (~/${s})`;
+	if (within(p, ctx.home)) return null;
+	for (const s of SENSITIVE_SYSTEM) if (within(p, s)) return `a system path (${s})`;
+	return null;
+}
+
 // ---------------------------------------------------------------- parsing
 
-/** Drop heredoc bodies (data, not commands) and turn newlines into `;` (shell-quote ignores them). */
+/**
+ * Drop comments and heredoc bodies (data, not commands), and turn newlines into `;`
+ * (shell-quote ignores them). Comments must go before parsing: shell-quote's comment token
+ * runs to the end of the *whole* input, which would hide every later line.
+ */
 export function normalize(command: string): string {
-	const lines = command.split("\n");
-	const kept: string[] = [];
+	const out: string[] = [];
+	let quote: "'" | '"' | null = null;
 	let until: string[] = [];
-	for (const line of lines) {
+	for (const line of command.split("\n")) {
 		if (until.length) {
 			if (line.replace(/^\t+/, "") === until[0]) until = until.slice(1);
 			continue;
 		}
-		kept.push(line);
-		for (const m of line.matchAll(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g)) until.push(m[2]);
+		let kept = "";
+		for (let i = 0; i < line.length; i++) {
+			const ch = line[i];
+			if (quote) {
+				kept += ch;
+				if (ch === "\\" && quote === '"' && i + 1 < line.length) kept += line[++i];
+				else if (ch === quote) quote = null;
+				continue;
+			}
+			if (ch === "\\" && i + 1 < line.length) {
+				kept += ch + line[++i];
+				continue;
+			}
+			if (ch === "'" || ch === '"') quote = ch;
+			else if (ch === "#" && (i === 0 || /[\s;&|()]/.test(line[i - 1]))) break;
+			kept += ch;
+		}
+		out.push(kept);
+		if (!quote) for (const m of kept.matchAll(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g)) until.push(m[2]);
 	}
-	return kept.join("\n").replace(/\\\n/g, " ").replace(/\n/g, " ; ");
+	return out.join("\n").replace(/\\\n/g, " ").replace(/\n/g, " ; ");
 }
 
 function parse(command: string, home: string): Token[] | null {
@@ -130,10 +184,11 @@ function segments(tokens: Token[]): Segment[] {
 
 	for (let i = 0; i < tokens.length; i++) {
 		const t = tokens[i];
-		if (!isOp(t)) {
+		if (typeof t === "string") {
 			cur.words.push(t);
 			continue;
 		}
+		if (!isOp(t)) continue; // stray comment token
 		if (t.op === "glob") {
 			cur.words.push(t.pattern ?? "*");
 			cur.globs.add(t.pattern ?? "*");
@@ -167,11 +222,16 @@ function segments(tokens: Token[]): Segment[] {
 
 export function analyze(command: string, ctx: PathContext): Verdict {
 	const findings: Finding[] = [];
-	walk(command, ctx.cwd, ctx, findings, 0);
+	try {
+		walk(command, ctx.cwd, ctx, findings, 0);
+	} catch (err) {
+		findings.push({ tier: "prompt", reason: `bash-guard could not analyze this command (${(err as Error).message})` });
+	}
 	let tier: Tier = "allow";
 	for (const f of findings) if (RANK[f.tier] > RANK[tier]) tier = f.tier;
 	const reasons = [...new Set(findings.filter((f) => f.tier === tier).map((f) => f.reason))];
-	return { tier, reasons };
+	const remote = [...new Set(findings.filter((f) => f.remote).map((f) => f.reason))];
+	return { tier, reasons, remote };
 }
 
 function walk(command: string, startCwd: string, ctx: PathContext, out: Finding[], depth: number): void {
@@ -195,7 +255,7 @@ function walk(command: string, startCwd: string, ctx: PathContext, out: Finding[
 			if (!dest || dest === "~") cwd = ctx.home;
 			else if (!dest.includes(VAR) && dest !== "-") cwd = path.resolve(cwd, dest.replace(/^~(?=\/)/, ctx.home));
 			// A different git repo is just as recoverable as the session's own.
-			c = { ...c, root: gitRoot(cwd), pinned: [...(c.pinned ?? []), ...(c.root ? [c.root] : [])] };
+			c = { ...c, cwd, root: gitRoot(cwd), pinned: [...(c.pinned ?? []), ...(c.root ? [c.root] : [])] };
 			continue;
 		}
 		command1(cmd, args, seg, cwd, ctx, out, depth);
@@ -219,13 +279,17 @@ function unwrap(words: string[], out: Finding[]): string[] {
 			w = w.slice(1);
 			while (w[0]?.startsWith("-")) w = w.slice(1);
 			if (cmd === "timeout") w = w.slice(1); // duration
+		} else if ((cmd === "aws-vault" && w[1] === "exec") || (cmd === "op" && w[1] === "run")) {
+			// `aws-vault exec profile -- cmd`, `op run -- cmd`
+			const dd = w.indexOf("--");
+			if (dd === -1) break;
+			w = w.slice(dd + 1);
 		} else if (WRAPPERS.has(cmd)) w = w.slice(1);
 		else break;
 	}
 	return w;
 }
 
-const flagsOf = (args: string[]) => args.filter((a) => a.startsWith("-") && a !== "-" && a !== "--");
 const shortHas = (args: string[], ch: string) => args.some((a) => /^-[A-Za-z]+$/.test(a) && a.includes(ch));
 function operands(args: string[]): string[] {
 	const i = args.indexOf("--");
@@ -233,15 +297,47 @@ function operands(args: string[]): string[] {
 	return i === -1 ? before : [...before, ...args.slice(i + 1)];
 }
 
+/** Non-flag words, skipping the values of options listed in `valueOpts`. */
+function positionals(args: string[], valueOpts: Set<string> = new Set()): string[] {
+	const out: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a === "--") {
+			out.push(...args.slice(i + 1));
+			break;
+		}
+		if (a.startsWith("-") && a !== "-") {
+			if (!a.includes("=") && valueOpts.has(a)) i++;
+			continue;
+		}
+		out.push(a);
+	}
+	return out;
+}
+
+/** Value of `-x v`, `--long v`, `--long=v` or `-xv` (for single-letter short names). */
+function optValue(args: string[], names: string[]): string | undefined {
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		for (const n of names) {
+			if (a === n) return args[i + 1];
+			if (n.startsWith("--") && a.startsWith(n + "=")) return a.slice(n.length + 1);
+			if (/^-[A-Za-z]$/.test(n) && a.startsWith(n) && a.length > 2 && !a.startsWith("--")) return a.slice(2);
+		}
+	}
+	return undefined;
+}
+
 function write(target: string, cwd: string, ctx: PathContext, out: Finding[], how: string): void {
-	const loc = locate(target, cwd, ctx);
-	if (loc === "repo" || loc === "cwd" || loc === "scratch") return;
-	out.push({ tier: "prompt", reason: `${how} writes outside the project: ${target.replaceAll(VAR, "$")}` });
+	const p = resolve(target, cwd, ctx);
+	if (p === null) return; // unresolved $VAR: writes are not destructive enough to ask about
+	const why = sensitive(p, ctx);
+	if (why) out.push({ tier: "prompt", reason: `${how} writes to ${why}: ${show(target)}` });
 }
 
 function remove(target: string, recursive: boolean, cwd: string, ctx: PathContext, out: Finding[], how: string): void {
 	const loc = locate(target, cwd, ctx);
-	const shown = target.replaceAll(VAR, "$");
+	const shown = show(target);
 	switch (loc) {
 		case "scratch":
 			return;
@@ -265,6 +361,33 @@ function remove(target: string, recursive: boolean, cwd: string, ctx: PathContex
 			out.push({ tier: "block", reason: `${how} deletes a protected path (/, ~, repo root, .git or /dev): ${shown}` });
 			return;
 	}
+}
+
+/** File operands of `sed -i` / `perl -i` (the script is not a file). */
+function inPlaceFiles(cmd: string, args: string[]): string[] {
+	const files: string[] = [];
+	let script = cmd === "perl"; // perl takes its script via -e
+	let scriptSeen = false;
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a === "") continue; // BSD `sed -i ''`
+		if (cmd !== "perl" && (a === "-e" || a === "--expression" || a === "-f" || a === "--file")) {
+			script = true;
+			i++;
+			continue;
+		}
+		if (cmd === "perl" && /^-[A-Za-z]*e$/.test(a)) {
+			i++;
+			continue;
+		}
+		if (a.startsWith("-")) continue;
+		if (!script && !scriptSeen) {
+			scriptSeen = true;
+			continue;
+		}
+		files.push(a);
+	}
+	return files;
 }
 
 function command1(
@@ -310,6 +433,8 @@ function command1(
 		return command1(inner[0], inner.slice(1), { ...seg, pipedFrom: null }, cwd, ctx, out, depth);
 	}
 
+	if (remoteCheck(cmd, args, cwd, out)) return;
+
 	switch (cmd) {
 		case "rm":
 		case "unlink": {
@@ -330,13 +455,18 @@ function command1(
 			}
 			return;
 		}
-		case "mv":
-			for (const t of operands(args)) {
-				const loc = locate(t, cwd, ctx);
-				if (loc === "protected") block(`mv moves a protected path: ${t}`);
-				else write(t, cwd, ctx, out, "mv");
+		case "mv": {
+			const ops = operands(args);
+			const t = args.indexOf("-t");
+			const dest = t !== -1 ? args[t + 1] : ops[ops.length - 1];
+			const sources = t !== -1 ? ops.filter((o) => o !== dest) : ops.slice(0, -1);
+			for (const s of sources) {
+				if (locate(s, cwd, ctx) === "protected") block(`mv moves a protected path: ${show(s)}`);
+				else write(s, cwd, ctx, out, "mv");
 			}
+			if (dest !== undefined) write(dest, cwd, ctx, out, "mv");
 			return;
+		}
 		case "cp":
 		case "ln":
 		case "install":
@@ -352,16 +482,13 @@ function command1(
 		}
 		case "tee":
 		case "truncate":
-		case "touch":
-			if (cmd === "touch") return;
 			for (const t of operands(args)) write(t, cwd, ctx, out, cmd);
 			return;
 		case "sed":
-		case "perl":
 		case "gsed":
+		case "perl":
 			if (args.some((a) => /^-[A-Za-z]*i/.test(a) || a.startsWith("--in-place"))) {
-				// Script args resolve inside cwd and are harmless; file args outside get flagged.
-				for (const t of operands(args)) if (t.startsWith("/") || t.startsWith("~") || t.startsWith("..")) write(t, cwd, ctx, out, `${cmd} -i`);
+				for (const f of inPlaceFiles(cmd === "gsed" ? "sed" : cmd, args)) write(f, cwd, ctx, out, `${cmd} -i`);
 			}
 			return;
 		case "chmod":
@@ -380,16 +507,6 @@ function command1(
 				else write(target, cwd, ctx, out, "dd");
 			}
 			return;
-		case "curl": {
-			const o = args.findIndex((a) => a === "-o" || a === "--output");
-			if (o !== -1 && args[o + 1]) write(args[o + 1], cwd, ctx, out, "curl -o");
-			return;
-		}
-		case "wget": {
-			const o = args.findIndex((a) => a === "-O" || a === "--output-document");
-			if (o !== -1 && args[o + 1] && args[o + 1] !== "-") write(args[o + 1], cwd, ctx, out, "wget -O");
-			return;
-		}
 		case "git":
 			return git(args, cwd, ctx, out);
 		case "kill":
@@ -429,22 +546,6 @@ function command1(
 		case "zfs":
 			if (["destroy", "create", "labelclear", "rollback"].includes(sub ?? "")) block(`${cmd} ${sub} (ZFS destructive operation)`);
 			return;
-		case "terraform":
-		case "tofu":
-			if (sub === "destroy" || (sub === "apply" && args.includes("-destroy"))) block(`${cmd} destroy (infrastructure teardown)`);
-			return;
-		case "kubectl":
-			if (sub === "delete") block("kubectl delete (resource deletion)");
-			return;
-		case "aws":
-			if (sub === "s3" && (args[1] === "rb" || (args[1] === "rm" && args.includes("--recursive")))) block("aws s3 bulk deletion");
-			else if (args.some((a) => /^(delete|terminate|remove)-/.test(a)) || (sub === "s3" && args[1] === "rm")) prompt("aws delete operation");
-			return;
-		case "gcloud":
-		case "az":
-		case "gh":
-			if (args.includes("delete")) prompt(`${cmd} delete (resource deletion)`);
-			return;
 		case "systemctl":
 			if (["stop", "disable", "mask", "kill"].includes(sub ?? "")) prompt(`systemctl ${sub} (service disruption)`);
 			return;
@@ -453,7 +554,7 @@ function command1(
 			return;
 		case "chezmoi":
 			if (["apply", "update", "destroy", "purge", "init"].includes(sub ?? "") && !args.includes("--dry-run") && !args.includes("-n")) {
-				prompt(`chezmoi ${sub} (writes to files in your home directory)`);
+				prompt(`chezmoi ${sub} (overwrites files in your home directory)`);
 			}
 			return;
 		default:
@@ -461,6 +562,298 @@ function command1(
 			return;
 	}
 }
+
+// ---------------------------------------------------------------- remote mutations
+
+/**
+ * Commands that change something other people can see. Returns true when `cmd` is a remote CLI
+ * (so local file rules are skipped), pushing a finding only when the call is not a read.
+ */
+function remoteCheck(cmd: string, args: string[], cwd: string, out: Finding[]): boolean {
+	const ask = (what: string) => void out.push({ tier: "prompt", reason: `remote change: ${what}`, remote: true });
+	const stop = (what: string) => void out.push({ tier: "block", reason: what, remote: true });
+	switch (cmd) {
+		case "aws":
+			aws(args, ask, stop);
+			return true;
+		case "gh":
+			gh(args, ask);
+			return true;
+		case "twg":
+			twg(args, ask);
+			return true;
+		case "snow":
+			snow(args, cwd, ask);
+			return true;
+		case "curl":
+		case "wget":
+		case "http":
+		case "https":
+		case "xh":
+			httpClient(cmd, args, ask);
+			return false; // still check `curl -o` / `wget -O` targets
+		case "kubectl": {
+			const [verb, next] = positionals(args, KUBE_VALUE_OPTS);
+			if (verb === "delete") stop("kubectl delete (resource deletion)");
+			else if (verb === "rollout" && ["status", "history"].includes(next ?? "")) return true;
+			else if (verb && !KUBE_READ.has(verb)) ask(`kubectl ${verb}`);
+			return true;
+		}
+		case "helm": {
+			const [verb] = positionals(args, new Set(["-n", "--namespace", "--kube-context", "--kubeconfig"]));
+			if (verb && !HELM_READ.has(verb)) ask(`helm ${verb}`);
+			return true;
+		}
+		case "terraform":
+		case "tofu": {
+			const [verb, next] = positionals(args);
+			if (verb === "destroy" || (verb === "apply" && args.includes("-destroy"))) stop(`${cmd} destroy (infrastructure teardown)`);
+			else if (["apply", "import", "taint", "untaint", "force-unlock"].includes(verb ?? "")) ask(`${cmd} ${verb}`);
+			else if (verb === "state" && ["rm", "mv", "push", "replace-provider"].includes(next ?? "")) ask(`${cmd} state ${next}`);
+			else if (verb === "workspace" && next === "delete") ask(`${cmd} workspace delete`);
+			return true;
+		}
+		case "pulumi":
+		case "cdk":
+		case "sam":
+		case "serverless":
+		case "sls": {
+			const [verb, next] = positionals(args);
+			if (["destroy", "remove"].includes(verb ?? "") || (cmd === "sam" && verb === "delete")) stop(`${cmd} ${verb} (infrastructure teardown)`);
+			else if (["deploy", "up", "update", "bootstrap", "import", "refresh", "cancel", "sync"].includes(verb ?? "")) ask(`${cmd} ${verb}`);
+			else if (cmd === "pulumi" && verb === "stack" && next === "rm") ask("pulumi stack rm");
+			return true;
+		}
+		case "docker":
+		case "podman": {
+			const [verb, next] = positionals(args);
+			if (verb === "push" || (verb === "image" && next === "push") || args.includes("--push")) ask(`${cmd} push (publishes an image)`);
+			return false;
+		}
+		case "npm":
+		case "pnpm":
+		case "yarn":
+		case "bun":
+		case "cargo":
+		case "poetry":
+		case "uv":
+		case "gem":
+		case "twine":
+		case "flit": {
+			const verb = positionals(args)[0] ?? "";
+			const publish = ["publish", "unpublish", "deprecate", "yank", "push", "upload"];
+			if (publish.includes(verb) || (cmd !== "uv" && verb === "dist-tag" && args.includes("add"))) ask(`${cmd} ${verb} (publishes a package)`);
+			return false;
+		}
+		case "gcloud":
+		case "az": {
+			const pos = positionals(args);
+			if (["auth", "config", "login", "logout", "account", "version", "help"].includes(pos[0] ?? "")) return true;
+			const verb = pos.find((p) => CLOUD_WRITE.test(p));
+			if (verb) ask(`${cmd} … ${verb}`);
+			return true;
+		}
+		default:
+			return false;
+	}
+}
+
+const AWS_VALUE_OPTS = new Set([
+	"--profile", "--region", "--output", "--query", "--endpoint-url", "--color", "--ca-bundle",
+	"--cli-read-timeout", "--cli-connect-timeout", "--cli-binary-format",
+]);
+const AWS_S3_VALUE_OPTS = new Set([...AWS_VALUE_OPTS, "--exclude", "--include", "--acl", "--storage-class", "--sse", "--content-type", "--cache-control", "--expires", "--grants", "--metadata"]);
+const AWS_READ = /^(describe-|list-|get-|head-|lookup-|search-|scan$|query$|batch-get-|filter-|validate-|estimate-|simulate-|wait$|help$|tail$|start-query$|stop-query$|select-object-content$|decode-)/;
+
+function aws(args: string[], ask: (w: string) => void, stop: (w: string) => void): void {
+	const [service, op] = positionals(args, AWS_VALUE_OPTS);
+	if (!service || !op || ["sts", "sso", "help"].includes(service)) return;
+	if (service === "s3") {
+		const pos = positionals(args, AWS_S3_VALUE_OPTS).slice(2);
+		if (op === "rb" || (op === "rm" && args.includes("--recursive"))) return stop("aws s3 bulk deletion");
+		if (op === "ls" || op === "presign") return;
+		if (["cp", "sync"].includes(op)) {
+			if (pos[pos.length - 1]?.startsWith("s3://")) ask(`aws s3 ${op} uploads to ${pos[pos.length - 1]}`);
+			return;
+		}
+		return ask(`aws s3 ${op}`);
+	}
+	if (service === "configure" && ["list", "get", "list-profiles", "export-credentials"].includes(op)) return;
+	if (!AWS_READ.test(op)) ask(`aws ${service} ${op}`);
+}
+
+const GH_READ: Record<string, string[] | "*"> = {
+	pr: ["view", "list", "diff", "checks", "status", "checkout"],
+	issue: ["view", "list", "status"],
+	run: ["view", "list", "watch", "download"],
+	repo: ["view", "list", "clone"],
+	release: ["view", "list", "download"],
+	workflow: ["view", "list"],
+	gist: ["view", "list", "clone"],
+	label: ["list"],
+	secret: ["list"],
+	variable: ["list", "get"],
+	cache: ["list"],
+	ruleset: ["list", "view", "check"],
+	project: ["view", "list", "field-list", "item-list"],
+	codespace: ["list", "view", "logs"],
+	org: ["list"],
+	search: "*", status: "*", browse: "*", auth: "*", config: "*", extension: "*", alias: "*", completion: "*", help: "*",
+};
+
+function gh(args: string[], ask: (w: string) => void): void {
+	const pos = positionals(args, new Set(["-R", "--repo", "--hostname"]));
+	const [group, verb] = pos;
+	if (!group) return;
+	if (group === "api") {
+		const endpoint = pos[1] ?? "";
+		if (endpoint === "graphql") {
+			if (args.some((a) => /\bmutation\b/.test(a))) ask("gh api graphql mutation");
+			return;
+		}
+		const fields = args.some((a) => /^(-f|-F|--field|--raw-field|--input)(=|$)/.test(a) || /^-[fF].+/.test(a));
+		const method = (optValue(args, ["-X", "--method"]) ?? (fields ? "POST" : "GET")).toUpperCase();
+		if (!["GET", "HEAD"].includes(method)) ask(`gh api ${method} ${endpoint}`);
+		return;
+	}
+	const read = GH_READ[group];
+	if (read === "*") return;
+	if (read && verb && read.includes(verb)) return;
+	if (read && !verb) return; // `gh pr` alone prints help
+	ask(`gh ${group}${verb ? " " + verb : ""}`);
+}
+
+// twg (Atlassian CLI). Read leaves come from `twg help-map` (unstarred); writes are starred there.
+const TWG_VALUE_OPTS = new Set([
+	"-u", "--user", "-s", "--site", "-p", "--profile", "-o", "--output", "--api-version", "--timeout-ms",
+	"--agent-fields", "--select", "--output-shape", "--output-file", "--mode",
+]);
+const TWG_READ = new Set([
+	"get", "list", "query", "search", "view", "describe", "help", "help-map", "versions", "diff", "history", "download",
+	"export", "export-status", "body-formats", "analytics", "bulk-get", "similar", "thumbnail", "changed", "deleted",
+	"check", "pending", "enabled", "list-apps", "list-available-statuses", "get-public-link", "resolve-status",
+	"org-tree", "workitem-tree", "work-tree", "search-code", "doctor", "version", "whoami", "status",
+]);
+const TWG_LOCAL = new Set(["auth", "login", "logout", "upgrade", "setup", "feedback", "help", "help-map", "config", "doctor", "skills", "default-site"]);
+const TWG_WRITE = new Set([
+	"accept", "ack", "acknowledge", "add", "add-favourite", "add-label", "add-member", "approve", "archive", "assign", "attach",
+	"bulk-edit", "bulk-transition", "cancel", "cancel-delete", "change-owner", "clear", "clone", "close", "comment", "complete",
+	"convert", "copy", "create", "create-bulk", "decline", "delete", "delete-draft", "disable", "disable-public-link", "edit",
+	"enable", "enable-public-link", "escalate", "join", "link", "mark-complete", "merge", "move", "publish", "purge", "quarantine",
+	"recover", "reject", "remove", "remove-favourite", "remove-label", "remove-member", "remove-request-changes", "rename",
+	"reopen", "replace", "reply", "request", "request-changes", "rerun-failed", "reset", "reset-columns", "resolve", "restore",
+	"rotate-key", "set", "set-owner", "share", "snooze", "star", "submit", "transition", "trash", "trigger", "unacknowledge",
+	"unapprove", "unarchive", "unlink", "unshare", "unstar", "untrash", "unwatch", "update", "upload", "watch", "send", "post",
+]);
+
+function twg(args: string[], ask: (w: string) => void): void {
+	// Command path = leading lowercase words after global options (ids, keys and quoted text end it).
+	const cmdPath: string[] = [];
+	for (let i = 0; i < args.length && cmdPath.length < 6; i++) {
+		const a = args[i];
+		if (a.startsWith("-")) {
+			if (cmdPath.length) break;
+			if (!a.includes("=") && TWG_VALUE_OPTS.has(a)) i++;
+			else if (a === "--output-summary" && /^(none|stats|auto|inline)$/.test(args[i + 1] ?? "")) i++;
+			continue;
+		}
+		if (!/^[a-z][a-z0-9-]*$/.test(a)) break;
+		cmdPath.push(a);
+	}
+	if (!cmdPath.length || TWG_LOCAL.has(cmdPath[0])) return;
+	if (cmdPath.length === 1 && cmdPath[0] === "resolve") return; // `twg resolve` (references → ARIs)
+	const leaf = cmdPath[cmdPath.length - 1];
+	if (TWG_READ.has(leaf)) return;
+	if (TWG_WRITE.has(leaf) || cmdPath.some((w) => TWG_WRITE.has(w))) ask(`twg ${cmdPath.join(" ")}`);
+}
+
+const SQL_READ = /^(select|show|describe|desc|explain|list|ls|use|set|unset|get)\b/i;
+const SQL_WRITE_ANYWHERE = /\b(insert|update|delete|merge|truncate|drop|create|alter|grant|revoke|copy|put|remove|undrop|call|execute)\b/i;
+
+/** Null when every statement only reads, else a short description of the first writing statement. */
+export function sqlWrite(sql: string): string | null {
+	const clean = sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, "''");
+	for (const raw of clean.split(";")) {
+		const stmt = raw.trim().replace(/^\(+\s*/, "");
+		if (!stmt) continue;
+		if (/^alter\s+session\b/i.test(stmt)) continue;
+		if (SQL_READ.test(stmt)) continue;
+		if (/^with\b/i.test(stmt) && !SQL_WRITE_ANYWHERE.test(stmt)) continue;
+		return stmt.split(/\s+/).slice(0, 2).join(" ").toUpperCase();
+	}
+	return null;
+}
+
+function snow(args: string[], cwd: string, ask: (w: string) => void): void {
+	const [group, verb] = positionals(args, new Set(["-c", "--connection", "--role", "--database", "--warehouse", "--schema", "--format", "-q", "--query", "-f", "--filename"]));
+	if (!group || ["connection", "helpers", "init"].includes(group)) return;
+	if (group === "object" && ["list", "describe"].includes(verb ?? "")) return;
+	if (group === "stage" && ["list-files", "list"].includes(verb ?? "")) return;
+	if (group !== "sql") return ask(`snow ${group}${verb ? " " + verb : ""}`);
+	if (args.includes("--help") || args.includes("-h")) return;
+	const query = optValue(args, ["-q", "--query"]);
+	const file = optValue(args, ["-f", "--filename"]);
+	let sql = query ?? "";
+	if (file !== undefined) {
+		try {
+			sql += ";" + readFileSync(path.resolve(cwd, file), "utf8");
+		} catch {
+			return ask(`snow sql -f ${file} (could not read the file to check it)`);
+		}
+	}
+	if (query === undefined && file === undefined) return ask("snow sql from stdin (SQL not visible)");
+	if (sql.includes(VAR)) return ask("snow sql with shell variables (SQL not fully visible)");
+	const w = sqlWrite(sql);
+	if (w) ask(`snow sql ${w}`);
+}
+
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[\w.-]+\.localhost)$/i;
+
+function httpClient(cmd: string, args: string[], ask: (w: string) => void): void {
+	let method: string | undefined;
+	let urls: string[];
+	if (cmd === "curl") {
+		method = optValue(args, ["-X", "--request"])?.toUpperCase();
+		const data = args.some((a) => /^(-d|--data|--data-\w+|--json|-F|--form|--form-string|-T|--upload-file)(=|$)/.test(a) || /^-[dFT].+/.test(a));
+		method ??= data ? (args.some((a) => a === "-T" || a.startsWith("--upload-file")) ? "PUT" : "POST") : "GET";
+		urls = args.filter((a) => /^https?:\/\//.test(a) || /^[\w.-]+(:\d+)?\//.test(a));
+		const u = optValue(args, ["--url"]);
+		if (u) urls.push(u);
+	} else if (cmd === "wget") {
+		method = optValue(args, ["--method"])?.toUpperCase() ?? (args.some((a) => /^--(post|body)-(data|file)/.test(a)) ? "POST" : "GET");
+		urls = args.filter((a) => /^https?:\/\//.test(a));
+	} else {
+		// httpie / xh: `http [METHOD] URL [items]`; data items (a=b, a:=b, a@file) imply POST.
+		const pos = args.filter((a) => !a.startsWith("-"));
+		const explicit = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE)$/i.test(pos[0] ?? "") ? pos.shift()!.toUpperCase() : undefined;
+		const url = pos.shift() ?? "";
+		urls = [url];
+		method = explicit ?? (pos.some((p) => /^[^=:@]+(:=|=|@)/.test(p)) ? "POST" : "GET");
+	}
+	if (["GET", "HEAD", "OPTIONS"].includes(method)) return;
+	const hosts = urls.map((u) => {
+		try {
+			return new URL(/^\w+:\/\//.test(u) ? u : "http://" + u).hostname;
+		} catch {
+			return u;
+		}
+	});
+	if (hosts.length && hosts.every((h) => LOCAL_HOST.test(h) || LOCAL_HOST.test(`[${h}]`) || h === "::1")) return;
+	ask(`${cmd} ${method} ${hosts.join(", ") || "(unknown host)"}`);
+}
+
+const KUBE_VALUE_OPTS = new Set(["-n", "--namespace", "--context", "--cluster", "--kubeconfig", "--user", "-s", "--server"]);
+const KUBE_READ = new Set([
+	"get", "describe", "logs", "top", "explain", "api-resources", "api-versions", "version", "cluster-info", "diff", "wait",
+	"events", "port-forward", "auth", "config", "completion", "plugin", "help", "proxy", "kustomize",
+]);
+const HELM_READ = new Set([
+	"list", "ls", "status", "get", "history", "show", "inspect", "template", "lint", "search", "repo", "version", "env",
+	"dependency", "dep", "package", "pull", "fetch", "verify", "plugin", "completion", "help", "create", "diff",
+]);
+const CLOUD_WRITE = /^(create|delete|update|deploy|patch|set|add|remove|start|stop|restart|resize|import|apply|submit|run|reset|enable|disable|purge|rollback|cancel|upload|publish|invoke|execute|attach|detach|move|rename|assign|grant|revoke)(-|$)/;
+
+// ---------------------------------------------------------------- git
 
 function git(rawArgs: string[], cwd: string, ctx: PathContext, out: Finding[]): void {
 	let args = [...rawArgs];
@@ -472,8 +865,11 @@ function git(rawArgs: string[], cwd: string, ctx: PathContext, out: Finding[]): 
 
 	switch (sub) {
 		case "push":
-			if (a.some((x) => /^--force|^--mirror$|^--delete$|^--prune$/.test(x)) || shortHas(a, "f") || shortHas(a, "d")) prompt("git push --force/--delete (rewrites or deletes remote history)");
-			else if (operands(a).some((x) => x.startsWith("+") || x.startsWith(":"))) prompt("git push +refspec/:refspec (force or delete remote ref)");
+			if (a.some((x) => /^--force|^--mirror$|^--delete$|^--prune$/.test(x)) || shortHas(a, "f") || shortHas(a, "d")) {
+				out.push({ tier: "prompt", reason: "git push --force/--delete (rewrites or deletes remote history)", remote: true });
+			} else if (operands(a).some((x) => x.startsWith("+") || x.startsWith(":"))) {
+				out.push({ tier: "prompt", reason: "git push +refspec/:refspec (force or delete remote ref)", remote: true });
+			}
 			return;
 		case "reset":
 			if (a.includes("--hard") || a.includes("--merge") || a.includes("--keep")) prompt("git reset --hard (discards uncommitted changes)");
