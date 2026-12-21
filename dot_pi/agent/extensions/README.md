@@ -5,7 +5,8 @@ editing). Each lives in its own folder. For type-checking and tests, see [DEVELO
 
 `ask-user-question`, `bash-guard`, `browser` and `web-fetch` (and the skills in `../skills/`) come from
 [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config) with small changes, and
-`custom-header` started from it. `web-search` is my own.
+`custom-header` started from it. `web-search` is my own. The `grill-me` skill adapts
+[Matt Pocock's grill-me](https://github.com/mattpocock/skills) (MIT).
 
 | Extension | Description |
 |---|---|
